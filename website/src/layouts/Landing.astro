@@ -186,6 +186,11 @@ if (path !== '/') {
       })();
     </script>
     <script>
+      // Buttons get their pencil-traced outline the first time they are hovered or focused.
+      import { initSketchOutline } from '../lib/sketch-outline';
+      initSketchOutline();
+    </script>
+    <script>
       // Inertial smooth scrolling for the marketing pages (not the docs). Skipped for reduced motion.
       // Loaded when the browser is idle so it never competes with the first paint.
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
