@@ -154,63 +154,58 @@
   bottom: 4px;
 }
 
-/* The sweep angle of the pencil tracing round a button outline. Registered so it can be animated; where @property is
- * not supported the outline simply appears whole. */
-@property --sk-sweep {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 360deg;
+/* Pencil-traced outline (lib/sketch-outline.ts). Once a button has its drawn loops, they replace the static double
+ * outline above; each loop is revealed along its own length, so the pencil moves at an even pace all the way round. */
+.landing .sk-on::before,
+.landing .sk-on::after {
+  display: none;
+}
+.landing .sk-svg {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  overflow: visible;
+  pointer-events: none;
+}
+[dir='rtl'] .landing .sk-svg {
+  transform: scaleX(-1);
+}
+.landing .sk-svg path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+.landing .sk-svg .sk-a {
+  stroke: var(--sk-a);
+  stroke-width: 2.2;
+}
+.landing .sk-svg .sk-b {
+  stroke: var(--sk-b);
+  stroke-width: 1.4;
+}
+.landing .sk-on:hover .sk-svg path,
+.landing .sk-on:focus-visible .sk-svg path {
+  stroke-dashoffset: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Buttons: the marker outline is traced round the button like a pencil (a conic mask sweeping from the lower
-   * left, clockwise), the second stroke following just behind; the primary pill tilts, pressing squashes. */
-  .landing .btn:hover::before,
-  .landing .btn:focus-visible::before,
-  .landing .qs-copy:hover::before,
-  .landing .qs-copy:focus-visible::before,
-  .landing .btn:hover::after,
-  .landing .btn:focus-visible::after,
-  .landing .qs-copy:hover::after,
-  .landing .qs-copy:focus-visible::after {
-    --sk-from: 245deg;
-    -webkit-mask: conic-gradient(from var(--sk-from), #000 var(--sk-sweep), transparent 0);
-    mask: conic-gradient(from var(--sk-from), #000 var(--sk-sweep), transparent 0);
-    animation: sk-trace 0.55s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+  /* The pencil starts slowly, sweeps round and eases into the overlap; the lighter second pass follows. */
+  .landing .sk-on:hover .sk-svg .sk-a,
+  .landing .sk-on:focus-visible .sk-svg .sk-a {
+    animation: sk-pencil 0.7s cubic-bezier(0.55, 0.1, 0.3, 1) both;
   }
-  .landing .btn:hover::after,
-  .landing .btn:focus-visible::after,
-  .landing .qs-copy:hover::after,
-  .landing .qs-copy:focus-visible::after {
-    --sk-from: 265deg;
-    animation-duration: 0.5s;
-    animation-delay: 0.14s;
+  .landing .sk-on:hover .sk-svg .sk-b,
+  .landing .sk-on:focus-visible .sk-svg .sk-b {
+    animation: sk-pencil 0.6s 0.22s cubic-bezier(0.55, 0.1, 0.3, 1) both;
   }
-  /* Right-to-left pages trace the other way round, starting at the lower right. */
-  [dir='rtl'] .landing .btn:hover::before,
-  [dir='rtl'] .landing .btn:focus-visible::before,
-  [dir='rtl'] .landing .qs-copy:hover::before,
-  [dir='rtl'] .landing .qs-copy:focus-visible::before,
-  [dir='rtl'] .landing .btn:hover::after,
-  [dir='rtl'] .landing .btn:focus-visible::after,
-  [dir='rtl'] .landing .qs-copy:hover::after,
-  [dir='rtl'] .landing .qs-copy:focus-visible::after {
-    --sk-from: 115deg;
-    -webkit-mask: conic-gradient(from var(--sk-from), transparent calc(360deg - var(--sk-sweep)), #000 0);
-    mask: conic-gradient(from var(--sk-from), transparent calc(360deg - var(--sk-sweep)), #000 0);
-  }
-  [dir='rtl'] .landing .btn:hover::after,
-  [dir='rtl'] .landing .btn:focus-visible::after,
-  [dir='rtl'] .landing .qs-copy:hover::after,
-  [dir='rtl'] .landing .qs-copy:focus-visible::after {
-    --sk-from: 95deg;
-  }
-  @keyframes sk-trace {
+  @keyframes sk-pencil {
     from {
-      --sk-sweep: 0deg;
+      stroke-dashoffset: 1;
     }
     to {
-      --sk-sweep: 360deg;
+      stroke-dashoffset: 0;
     }
   }
   .landing .btn.primary:hover {
