@@ -154,19 +154,64 @@
   bottom: 4px;
 }
 
+/* The sweep angle of the pencil tracing round a button outline. Registered so it can be animated; where @property is
+ * not supported the outline simply appears whole. */
+@property --sk-sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  /* Buttons: the marker outline is drawn in, the primary pill tilts, pressing squashes. */
+  /* Buttons: the marker outline is traced round the button like a pencil (a conic mask sweeping from the lower
+   * left, clockwise), the second stroke following just behind; the primary pill tilts, pressing squashes. */
   .landing .btn:hover::before,
   .landing .btn:focus-visible::before,
   .landing .qs-copy:hover::before,
-  .landing .qs-copy:focus-visible::before {
-    animation: sk-draw 0.4s var(--ease) both;
+  .landing .qs-copy:focus-visible::before,
+  .landing .btn:hover::after,
+  .landing .btn:focus-visible::after,
+  .landing .qs-copy:hover::after,
+  .landing .qs-copy:focus-visible::after {
+    --sk-from: 245deg;
+    -webkit-mask: conic-gradient(from var(--sk-from), #000 var(--sk-sweep), transparent 0);
+    mask: conic-gradient(from var(--sk-from), #000 var(--sk-sweep), transparent 0);
+    animation: sk-trace 0.55s cubic-bezier(0.45, 0.05, 0.35, 1) both;
   }
   .landing .btn:hover::after,
   .landing .btn:focus-visible::after,
   .landing .qs-copy:hover::after,
   .landing .qs-copy:focus-visible::after {
-    animation: sk-draw 0.4s 0.12s var(--ease) both;
+    --sk-from: 265deg;
+    animation-duration: 0.5s;
+    animation-delay: 0.14s;
+  }
+  /* Right-to-left pages trace the other way round, starting at the lower right. */
+  [dir='rtl'] .landing .btn:hover::before,
+  [dir='rtl'] .landing .btn:focus-visible::before,
+  [dir='rtl'] .landing .qs-copy:hover::before,
+  [dir='rtl'] .landing .qs-copy:focus-visible::before,
+  [dir='rtl'] .landing .btn:hover::after,
+  [dir='rtl'] .landing .btn:focus-visible::after,
+  [dir='rtl'] .landing .qs-copy:hover::after,
+  [dir='rtl'] .landing .qs-copy:focus-visible::after {
+    --sk-from: 115deg;
+    -webkit-mask: conic-gradient(from var(--sk-from), transparent calc(360deg - var(--sk-sweep)), #000 0);
+    mask: conic-gradient(from var(--sk-from), transparent calc(360deg - var(--sk-sweep)), #000 0);
+  }
+  [dir='rtl'] .landing .btn:hover::after,
+  [dir='rtl'] .landing .btn:focus-visible::after,
+  [dir='rtl'] .landing .qs-copy:hover::after,
+  [dir='rtl'] .landing .qs-copy:focus-visible::after {
+    --sk-from: 95deg;
+  }
+  @keyframes sk-trace {
+    from {
+      --sk-sweep: 0deg;
+    }
+    to {
+      --sk-sweep: 360deg;
+    }
   }
   .landing .btn.primary:hover {
     transform: rotate(-1.5deg);
@@ -180,17 +225,6 @@
     transform: scale(0.95, 0.92);
     transition-duration: 0.08s;
   }
-  [dir='rtl'] .landing .btn:hover::before,
-  [dir='rtl'] .landing .btn:focus-visible::before,
-  [dir='rtl'] .landing .qs-copy:hover::before,
-  [dir='rtl'] .landing .qs-copy:focus-visible::before,
-  [dir='rtl'] .landing .btn:hover::after,
-  [dir='rtl'] .landing .btn:focus-visible::after,
-  [dir='rtl'] .landing .qs-copy:hover::after,
-  [dir='rtl'] .landing .qs-copy:focus-visible::after {
-    animation-name: sk-draw-rtl;
-  }
-
   /* Links: the squiggle draws in from the reading start. */
   .landing .tlink:hover::after,
   .landing .hdr-links a:not(.btn):hover::after,
