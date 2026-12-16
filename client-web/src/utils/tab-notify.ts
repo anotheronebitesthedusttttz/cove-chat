@@ -34,13 +34,19 @@ function iconLink(): HTMLLinkElement | null {
 // they are injected once and the SVG travels as a URI (no extra request, no canvas tainting).
 let baseSvg: Promise<string | null> | undefined;
 function baseSvgDataUri(): Promise<string | null> {
-	baseSvg ??= fetch(ICON_HREF)
-		.then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-		.then((svg) => {
-			const sized = /<svg[^>]*\swidth=/.test(svg) ? svg : svg.replace(/<svg/, `<svg width="${SIZE}" height="${SIZE}"`);
-			return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized)}`;
-		})
-		.catch(() => null);
+	if (!baseSvg) {
+		baseSvg = fetch(ICON_HREF)
+			.then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+			.then((svg) => {
+				const sized = /<svg[^>]*\swidth=/.test(svg) ? svg : svg.replace(/<svg/, `<svg width="${SIZE}" height="${SIZE}"`);
+				return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized)}`;
+			})
+			.catch(() => {
+				// Do not cache the failure: the next unread change retries (e.g. the network was down at startup).
+				baseSvg = undefined;
+				return null;
+			});
+	}
 	return baseSvg;
 }
 
@@ -55,8 +61,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 // The badged icon (base artwork plus a red dot bottom-right, Discord's red on a white ring) is drawn once and kept.
 let badge: Promise<string | null> | undefined;
-function badgeDataUri(): Promise<string | null> {
-	badge ??= (async () => {
+async function drawBadge(): Promise<string | null> {
+	try {
 		const uri = await baseSvgDataUri();
 		if (!uri) return null;
 		const img = await loadImage(uri);
@@ -74,7 +80,18 @@ function badgeDataUri(): Promise<string | null> {
 		ctx.fillStyle = '#ED4245';
 		ctx.fill();
 		return canvas.toDataURL('image/png');
-	})().catch(() => null);
+	} catch {
+		return null;
+	}
+}
+function badgeDataUri(): Promise<string | null> {
+	if (!badge) {
+		badge = drawBadge().then((uri) => {
+			// Retry on the next unread change rather than leaving the badge disabled for the whole session.
+			if (!uri) badge = undefined;
+			return uri;
+		});
+	}
 	return badge;
 }
 

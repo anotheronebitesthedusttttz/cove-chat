@@ -106,6 +106,24 @@ export default function AppPage() {
 		};
 	}, [refreshChannels]);
 
+	// Messages that arrived in the open chat while the tab was hidden or the window unfocused counted as unread.
+	// Once the user is back looking at that chat, mark it read (matching what the desktop tray restore does).
+	useEffect(() => {
+		const markActiveRead = () => {
+			if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+			const { activeChannel, channels, setActiveChannel } = useChannelStore.getState();
+			if (!activeChannel) return;
+			const current = channels.find((c) => c.id === activeChannel.id);
+			if (current && (current.unread_count ?? 0) > 0) setActiveChannel(current);
+		};
+		window.addEventListener('focus', markActiveRead);
+		document.addEventListener('visibilitychange', markActiveRead);
+		return () => {
+			window.removeEventListener('focus', markActiveRead);
+			document.removeEventListener('visibilitychange', markActiveRead);
+		};
+	}, []);
+
 	const [isRightCollapsed, setIsRightCollapsed] = useState(true);
 	const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
 	const [isLeftTransitioning, setIsLeftTransitioning] = useState(false);
