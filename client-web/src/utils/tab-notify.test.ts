@@ -1,12 +1,23 @@
 // tab-notify.test.ts
 import { describe, expect, it } from 'vitest';
 import { MUTE_FOREVER } from '@/domains/channels/utils/chat-prefs';
-import { hasUnseenMessages, hasUnseenWhisperMessages } from '@/utils/tab-notify';
+import { hasUnseenMessages, hasUnseenWhisperMessages, hasPendingWhisperInvite } from '@/utils/tab-notify';
 
 const ch = (over: { archived?: boolean; unread_count?: number; muted_until?: string | null }) => ({
 	archived: over.archived,
 	unread_count: over.unread_count,
 	muted_until: over.muted_until,
+});
+
+describe('hasPendingWhisperInvite', () => {
+	it('is false when no invite is pending', () => {
+		expect(hasPendingWhisperInvite(null)).toBe(false);
+		expect(hasPendingWhisperInvite(undefined)).toBe(false);
+	});
+
+	it('is true while an incoming Whisper session request is pending', () => {
+		expect(hasPendingWhisperInvite({ sessionId: 's1', initiatorId: 'peer', initiatorUsername: 'peer' })).toBe(true);
+	});
 });
 
 describe('hasUnseenMessages', () => {

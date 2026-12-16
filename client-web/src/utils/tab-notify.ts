@@ -7,9 +7,9 @@ import { isDirectMessage } from './channel';
 import { isWails } from './wails';
 
 /**
- * Tab-icon unread badge (Slack/Discord style): while any chat the user is in has unseen messages, the browser tab
- * shows the app icon with a red dot; once every chat has been read, the plain icon returns. No counts, no title
- * changes — just the dot on/off.
+ * Tab-icon unread badge (Slack/Discord style): while any chat the user is in has unseen messages — or another user
+ * is requesting to start a Whisper session — the browser tab shows the app icon with a red dot; once every chat has
+ * been read and no invite is pending, the plain icon returns. No counts, no title changes — just the dot on/off.
  */
 
 const ICON_HREF = '/favicon.svg';
@@ -38,6 +38,12 @@ export function hasUnseenWhisperMessages(
 	const dm = channels.find((c) => isDirectMessage(c as Channel) && c.members.includes(peerId));
 	if (!dm) return true;
 	return !dm.archived && !isMuted(dm, now);
+}
+
+/** Whether a pending Whisper session invite should raise the dot — an incoming request to start a Whisper gets
+ * the same icon notification as unseen messages, regardless of the peer's DM mute/archive state. */
+export function hasPendingWhisperInvite(incomingInvite: unknown): boolean {
+	return incomingInvite != null;
 }
 
 /** Finds the page's favicon <link>, creating it if the markup ever changes. */
@@ -145,6 +151,7 @@ export function initTabNotifications(): () => void {
 				const whisper = useWhisperStore.getState();
 				const want: 'plain' | 'badge' =
 					hasUnseenMessages(channels) ||
+					hasPendingWhisperInvite(whisper.incomingInvite) ||
 					hasUnseenWhisperMessages(whisper.unreadCount, whisper.activeSession?.peerId, channels)
 						? 'badge'
 						: 'plain';
