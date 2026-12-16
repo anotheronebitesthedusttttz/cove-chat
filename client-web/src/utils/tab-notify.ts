@@ -1,0 +1,124 @@
+// tab-notify.ts
+import { useChannelStore } from '@/store/store';
+import type { Channel } from '@/types/api';
+import { isWails } from './wails';
+
+/**
+ * Tab-icon unread badge (Slack/Discord style): while any chat the user is in has unseen messages, the browser tab
+ * shows the app icon with a red dot; once every chat has been read, the plain icon returns. No counts, no title
+ * changes — just the dot on/off.
+ */
+
+const ICON_HREF = '/favicon.svg';
+const SIZE = 64;
+
+/** Whether the tab should show the unread dot: any non-archived chat with unseen messages. */
+export function hasUnseenMessages(channels: Pick<Channel, 'archived' | 'unread_count'>[]): boolean {
+	return channels.some((c) => !c.archived && (c.unread_count ?? 0) > 0);
+}
+
+/** Finds the page's favicon <link>, creating it if the markup ever changes. */
+function iconLink(): HTMLLinkElement | null {
+	if (typeof document === 'undefined') return null;
+	let link = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+	if (!link) {
+		link = document.createElement('link');
+		link.rel = 'icon';
+		link.type = 'image/svg+xml';
+		document.head.appendChild(link);
+	}
+	return link;
+}
+
+// The site SVG carries a viewBox but no width/height; an <img> drawn from a data URL needs explicit dimensions, so
+// they are injected once and the SVG travels as a URI (no extra request, no canvas tainting).
+let baseSvg: Promise<string | null> | undefined;
+function baseSvgDataUri(): Promise<string | null> {
+	baseSvg ??= fetch(ICON_HREF)
+		.then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+		.then((svg) => {
+			const sized = /<svg[^>]*\swidth=/.test(svg) ? svg : svg.replace(/<svg/, `<svg width="${SIZE}" height="${SIZE}"`);
+			return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized)}`;
+		})
+		.catch(() => null);
+	return baseSvg;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+	return new Promise((resolve, reject) => {
+		const img = new Image();
+		img.onload = () => resolve(img);
+		img.onerror = () => reject(new Error('icon image failed to load'));
+		img.src = src;
+	});
+}
+
+// The badged icon (base artwork plus a red dot bottom-right, Discord's red on a white ring) is drawn once and kept.
+let badge: Promise<string | null> | undefined;
+function badgeDataUri(): Promise<string | null> {
+	badge ??= (async () => {
+		const uri = await baseSvgDataUri();
+		if (!uri) return null;
+		const img = await loadImage(uri);
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = SIZE;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+		ctx.drawImage(img, 0, 0, SIZE, SIZE);
+		// The white ring keeps the dot legible on both light and dark browser chrome.
+		ctx.beginPath();
+		ctx.arc(SIZE - 14, SIZE - 14, 12, 0, Math.PI * 2);
+		ctx.lineWidth = 5;
+		ctx.strokeStyle = '#FFFFFF';
+		ctx.stroke();
+		ctx.fillStyle = '#ED4245';
+		ctx.fill();
+		return canvas.toDataURL('image/png');
+	})().catch(() => null);
+	return badge;
+}
+
+/**
+ * Starts mirroring unread state onto the tab icon. Safe to call once; repeated calls are no-ops. The icon is only
+ * touched when the desired state actually changes, so browsers never re-render a tab for nothing.
+ */
+export function initTabNotifications(): () => void {
+	if (isWails() || typeof document === 'undefined') return () => {}; // The desktop shell has its own notifications.
+	const link = iconLink();
+	if (!link) return () => {};
+	const plain = link.getAttribute('href') || ICON_HREF;
+
+	let applied: 'plain' | 'badge' = 'plain';
+	let running = false;
+	let queued = false;
+
+	const sync = async () => {
+		if (running) {
+			queued = true; // Re-run after the current pass so a change mid-render is not missed.
+			return;
+		}
+		running = true;
+		try {
+			do {
+				queued = false;
+				const want: 'plain' | 'badge' = hasUnseenMessages(useChannelStore.getState().channels) ? 'badge' : 'plain';
+				if (want === applied) break;
+				const href = want === 'badge' ? await badgeDataUri() : plain;
+				if (!href) {
+					// Could not render (no network for the icon, etc.): leave the plain icon in place for good.
+					applied = 'plain';
+					break;
+				}
+				link.setAttribute('href', href);
+				applied = want;
+			} while (queued);
+		} finally {
+			running = false;
+		}
+	};
+
+	// The channel store's list changes on every unread increment, read, mute or refresh; sync is a cheap read.
+	const unsubscribe = useChannelStore.subscribe(sync);
+	void sync();
+	return unsubscribe;
+}
