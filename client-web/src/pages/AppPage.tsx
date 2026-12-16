@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
 import { useAppStore, useChannelStore, useWhisperStore, initWhisperListeners } from '@/store/store';
+import { markWhisperReadIfViewing } from '@/store/whisperStore';
 import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
 import { onWS } from '@/ws';
 import { ensureZstdReady } from '@/utils/file';
@@ -111,6 +112,7 @@ export default function AppPage() {
 	useEffect(() => {
 		const markActiveRead = () => {
 			if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+			markWhisperReadIfViewing();
 			const { activeChannel, channels, setActiveChannel } = useChannelStore.getState();
 			if (!activeChannel) return;
 			const current = channels.find((c) => c.id === activeChannel.id);

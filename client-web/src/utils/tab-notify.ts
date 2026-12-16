@@ -1,7 +1,9 @@
 // tab-notify.ts
 import { useChannelStore } from '@/store/store';
+import { useWhisperStore } from '@/store/whisperStore';
 import type { Channel } from '@/types/api';
 import { isMuted } from '@/domains/channels/utils/chat-prefs';
+import { isDirectMessage } from './channel';
 import { isWails } from './wails';
 
 /**
@@ -22,6 +24,20 @@ export function hasUnseenMessages(
 	now: number = Date.now(),
 ): boolean {
 	return channels.some((c) => !c.archived && !isMuted(c, now) && (c.unread_count ?? 0) > 0);
+}
+
+/** Whether unseen Whisper messages should show the dot (skipped when the peer's DM chat is archived or muted). */
+export function hasUnseenWhisperMessages(
+	unreadCount: number,
+	peerId: string | null | undefined,
+	channels: (Pick<Channel, 'archived' | 'muted_until' | 'members' | 'kind' | 'name'>)[],
+	now: number = Date.now(),
+): boolean {
+	if (unreadCount <= 0) return false;
+	if (!peerId) return true;
+	const dm = channels.find((c) => isDirectMessage(c as Channel) && c.members.includes(peerId));
+	if (!dm) return true;
+	return !dm.archived && !isMuted(dm, now);
 }
 
 /** Finds the page's favicon <link>, creating it if the markup ever changes. */
@@ -125,7 +141,13 @@ export function initTabNotifications(): () => void {
 		try {
 			do {
 				queued = false;
-				const want: 'plain' | 'badge' = hasUnseenMessages(useChannelStore.getState().channels) ? 'badge' : 'plain';
+				const channels = useChannelStore.getState().channels;
+				const whisper = useWhisperStore.getState();
+				const want: 'plain' | 'badge' =
+					hasUnseenMessages(channels) ||
+					hasUnseenWhisperMessages(whisper.unreadCount, whisper.activeSession?.peerId, channels)
+						? 'badge'
+						: 'plain';
 				if (want === applied) break;
 				const href = want === 'badge' ? await badgeDataUri() : plain;
 				if (!href) {
@@ -142,7 +164,11 @@ export function initTabNotifications(): () => void {
 	};
 
 	// The channel store's list changes on every unread increment, read, mute or refresh; sync is a cheap read.
-	const unsubscribe = useChannelStore.subscribe(sync);
+	const unsubscribeChannels = useChannelStore.subscribe(sync);
+	const unsubscribeWhisper = useWhisperStore.subscribe(sync);
 	void sync();
-	return unsubscribe;
+	return () => {
+		unsubscribeChannels();
+		unsubscribeWhisper();
+	};
 }

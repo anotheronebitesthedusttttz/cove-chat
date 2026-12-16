@@ -1,7 +1,7 @@
 // tab-notify.test.ts
 import { describe, expect, it } from 'vitest';
 import { MUTE_FOREVER } from '@/domains/channels/utils/chat-prefs';
-import { hasUnseenMessages } from '@/utils/tab-notify';
+import { hasUnseenMessages, hasUnseenWhisperMessages } from '@/utils/tab-notify';
 
 const ch = (over: { archived?: boolean; unread_count?: number; muted_until?: string | null }) => ({
 	archived: over.archived,
@@ -30,5 +30,27 @@ describe('hasUnseenMessages', () => {
 
 	it('counts a chat again once its mute has expired', () => {
 		expect(hasUnseenMessages([ch({ unread_count: 1, muted_until: '2020-01-01T00:00:00Z' })])).toBe(true);
+	});
+});
+
+describe('hasUnseenWhisperMessages', () => {
+	const dm = (over: { archived?: boolean; muted_until?: string | null } = {}) => ({
+		name: '',
+		members: ['me', 'peer'],
+		archived: over.archived,
+		muted_until: over.muted_until,
+	});
+
+	it('is false with no unread whispers', () => {
+		expect(hasUnseenWhisperMessages(0, 'peer', [dm()])).toBe(false);
+	});
+
+	it('is true for unseen Whisper messages in an open DM', () => {
+		expect(hasUnseenWhisperMessages(1, 'peer', [dm()])).toBe(true);
+	});
+
+	it('ignores muted or archived Whisper DMs', () => {
+		expect(hasUnseenWhisperMessages(1, 'peer', [dm({ muted_until: MUTE_FOREVER })])).toBe(false);
+		expect(hasUnseenWhisperMessages(1, 'peer', [dm({ archived: true })])).toBe(false);
 	});
 });
