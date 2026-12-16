@@ -1,6 +1,7 @@
 // tab-notify.ts
 import { useChannelStore } from '@/store/store';
 import type { Channel } from '@/types/api';
+import { isMuted } from '@/domains/channels/utils/chat-prefs';
 import { isWails } from './wails';
 
 /**
@@ -12,9 +13,15 @@ import { isWails } from './wails';
 const ICON_HREF = '/favicon.svg';
 const SIZE = 64;
 
-/** Whether the tab should show the unread dot: any non-archived chat with unseen messages. */
-export function hasUnseenMessages(channels: Pick<Channel, 'archived' | 'unread_count'>[]): boolean {
-	return channels.some((c) => !c.archived && (c.unread_count ?? 0) > 0);
+/**
+ * Whether the tab should show the unread dot: any non-archived, unmuted chat with unseen messages. Archived chats
+ * are handled by the sidebar's Archived badge, and muted chats don't raise any notification at all.
+ */
+export function hasUnseenMessages(
+	channels: Pick<Channel, 'archived' | 'unread_count' | 'muted_until'>[],
+	now: number = Date.now(),
+): boolean {
+	return channels.some((c) => !c.archived && !isMuted(c, now) && (c.unread_count ?? 0) > 0);
 }
 
 /** Finds the page's favicon <link>, creating it if the markup ever changes. */
