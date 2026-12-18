@@ -1199,7 +1199,8 @@
 				"retention": "Mesaj saklama",
 				"federation": "Federasyon",
 				"whisper": "Whisper",
-				"marketplace": "Pazar yeri"
+				"marketplace": "Pazar yeri",
+				"maps": "Haritalar"
 			},
 			"keys": {
 				"server": {
@@ -1285,9 +1286,21 @@
 					"url": "Pazar yeri katalog adresi",
 					"require_signature": "İmzalı katalog zorunlu olsun",
 					"public_key": "Katalog genel anahtarı (base64)"
+				},
+				"maps": {
+					"enabled": "Haritalar ve konum paylaşımı",
+					"tile_url": "Harita karosu adresi",
+					"attribution": "Kaynak notu",
+					"search_enabled": "Yer arama",
+					"search_url": "Yer arama adresi",
+					"cache_mb": "Karo önbellek boyutu (MB)",
+					"cache_days": "Karoları sakla (gün)"
 				}
 			},
-			"admins_only": "Yalnızca yöneticiler ve sahip"
+			"admins_only": "Yalnızca yöneticiler ve sahip",
+			"hint_maps_enabled": "İnsanların yer ve canlı konum göndermesini ve haritada görmesini sağlar. Kapatırsanız gönderilmiş konumlar koordinat olarak okunur kalır.",
+			"hint_maps_tile_url": "Sunucunun harita karolarını aldığı adres; {z}, {x} ve {y} ile. İnsanlar bu adrese bağlanmaz; sunucu bağlanır ve karoları önbelleğe alır. Sağlayıcının buna izin verdiğinden emin olun.",
+			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez."
 		},
 		"team": {
 			"description": "Ekip bu paneli açabilir. Moderatörler şikayetler, davetler ve günlük moderasyonla ilgilenir. Yöneticiler ayrıca bot kurabilir ve bot ayarlarını değiştirebilir. Yalnızca sahip yönetici ekleyebilir, yedek alabilir veya sunucuyu silebilir.",
@@ -2145,7 +2158,13 @@
 		"draft_invalid": "Taslak geçerli değil.",
 		"draft_limit_reached": "Zaten 200 sohbette taslağınız var. Birkaçını gönderin veya silin.",
 		"drafts_failed": "Taslak kaydedilemedi.",
-		"bot_listing_server_only": "Yalnızca sunucu yöneticisinin kurduğu botlar listelenebilir veya listeden çıkarılabilir."
+		"bot_listing_server_only": "Yalnızca sunucu yöneticisinin kurduğu botlar listelenebilir veya listeden çıkarılabilir.",
+		"location_invalid": "Bu konum geçerli değil.",
+		"maps_disabled": "Bu sunucuda haritalar kapalı.",
+		"map_tile_invalid": "Bu harita karosu yok.",
+		"maps_unavailable": "Harita hizmetine şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.",
+		"map_query_invalid": "Aramak için bir yer veya adres yazın (en fazla 200 karakter).",
+		"map_place_not_found": "Orada bir yer bulunamadı."
 	},
 	"drafts": {
 		"prefix": "Taslak:"
@@ -3092,6 +3111,16 @@
 			"s300": "5 dk",
 			"s900": "15 dk",
 			"s3600": "1 sa"
+		}
+	},
+	"location": {
+		"attach": "Konum",
+		"label": "Konum",
+		"live_label": "Canlı konum",
+		"errors": {
+			"invalid": "Bu konum gönderilemedi.",
+			"federated": "Konumlar başka bir sunucuyla paylaşılan sohbetlere gönderilemez.",
+			"failed": "Konum gönderilemedi."
 		}
 	}
 }

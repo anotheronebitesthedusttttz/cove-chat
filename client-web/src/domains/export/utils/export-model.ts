@@ -164,6 +164,13 @@ export function toExportMessage(
 		out.invite = { name: inv?.name };
 	} else if (src.type === 'bot') {
 		out.text = parseBotMessage(text)?.text ?? '';
+	} else if (src.type === 'location') {
+		try {
+			const loc = JSON.parse(text ?? '') as { name?: string; address?: string; lat: number; lng: number };
+			out.text = [loc.name, loc.address, `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`].filter(Boolean).join(' · ');
+		} catch {
+			out.text = '';
+		}
 	}
 
 	if (src.reactions?.length) {

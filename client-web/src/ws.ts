@@ -54,6 +54,7 @@ export type WSEventType =
 	| 'reaction_update'
 	| 'reaction_error'
 	| 'poll_update'
+	| 'location_live'
 	| 'poll_me'
 	| 'poll_error'
 	| 'pins_update'
@@ -419,6 +420,7 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 		case 'reaction_update':
 		case 'reaction_error':
 		case 'poll_update':
+		case 'location_live':
 		case 'poll_me':
 		case 'poll_error':
 		case 'pins_update':
@@ -506,7 +508,7 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 }
 
 // ── Outbound Helpers ─────────────────────────────────────────────────────
-function wsSend(msg: { type: string; payload: unknown }): boolean {
+export function wsSend(msg: { type: string; payload: unknown }): boolean {
 	if (!worker) return false;
 	worker.port.postMessage({
 		cmd: 'SEND',

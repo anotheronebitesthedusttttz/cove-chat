@@ -29,6 +29,11 @@ import { botKeys } from '@/domains/bots/api/bots.api';
 import type { BotKeyboard } from '@/domains/bots/types/bots.types';
 import { fetchMessagePage } from '@/hooks/useMessages';
 import { applyPollMe, applyPollUpdate, mapPollMessage, markPollClosed, pollErrorKey, type PollMe, type PollUpdate } from '@/domains/polls/utils/polls';
+import type { LocationLiveEvent } from '@/domains/location/utils/location-core';
+import { stopLiveSharesIfLoaded } from '@/domains/location/store/live-stop';
+
+// Live location handling (geolocation watch, throttle, bubbles) loads on the first location event, not with the app.
+const location = () => import('@/domains/location/ws-handlers');
 import { applyReactionToPages, reactionErrorKey, type ReactionUpdate } from '@/domains/reactions/utils/reactions';
 import { mergeLatestPage } from '@/domains/messages/utils/catch-up';
 import { applyPinUpdate, removePinOf, type DecryptedPin, type PinsUpdate } from '@/domains/pins/utils/pins';
@@ -188,6 +193,8 @@ export function initWebSocket() {
 		useTypingStore.getState().clear(msg.channel_id, msg.sender_id);
 		// Slow mode: my own message (from any of my devices) starts the wait for the next one.
 		if (msg.sender_id === currentUserId) {
+			// My live location was accepted: start sending positions for it.
+			if (msg.type === 'location') void location().then((m) => m.onOwnLocation(msg));
 			const next = deadlineAfterOwnMessage(performance.now(), channels.find((c) => c.id === msg.channel_id));
 			if (next !== undefined) useSlowModeStore.getState().set(msg.channel_id, next);
 		}
@@ -437,6 +444,10 @@ export function initWebSocket() {
 			toast.error(i18n.t('slowMode.refused', { time: formatCountdown((deadline - performance.now()) / 1000) }));
 			return;
 		}
+		if (code === 'location_invalid' || code === 'federation_unsupported_type') {
+			void location().then((m) => m.onLocationRefused(code, (payload as { channel_id?: string }).channel_id));
+			if (code === 'location_invalid') return;
+		}
 		if (code === 'poll_unsupported' || code === 'poll_invalid') {
 			toast.error(i18n.t(pollErrorKey(code)));
 			return;
@@ -459,6 +470,9 @@ export function initWebSocket() {
 		const code = (payload as { code?: string } | null)?.code;
 		toast.error(i18n.t(reactionErrorKey(code)));
 	});
+
+	// Someone's live location moved, or ended. Every loaded chat is updated, not just the open one.
+	onWS('location_live', (payload: unknown) => void location().then((m) => m.onLocationLive(payload as LocationLiveEvent)));
 
 	// A poll's tally changed (anyone voted, or it was closed). Every loaded chat is updated, not just the open one.
 	onWS('poll_update', (payload: unknown) => {
@@ -628,6 +642,8 @@ export function connectWS(token?: string) {
 }
 
 export function disconnectWS() {
+	// Signing out (or losing the session) ends every live location this tab was sharing.
+	stopLiveSharesIfLoaded();
 	wsDisconnect();
 	useScheduledStore.getState().reset();
 	useSlowModeStore.getState().reset();

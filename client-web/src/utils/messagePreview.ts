@@ -39,6 +39,17 @@ function bodyForType(type: string, text: string): string {
 	if (type === 'text') return truncate(text);
 	if (type === 'bot') return truncate(botText(text)) || '[bot]';
 	if (type === 'poll') return truncate(pollPreview(i18n.t('poll.label'), text));
+	if (type === 'location') {
+		const loc = (() => {
+			try {
+				return JSON.parse(text ?? '') as { name?: string; live?: unknown };
+			} catch {
+				return null;
+			}
+		})();
+		if (loc?.live) return i18n.t('location.live_label');
+		return truncate(loc?.name ? `${i18n.t('location.label')}: ${loc.name}` : i18n.t('location.label'));
+	}
 	return `[${type}]`;
 }
 
@@ -52,7 +63,7 @@ export async function buildMessagePreview(
 	nonce: string,
 	currentUserId: string,
 ): Promise<string> {
-	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
+	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'location' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
 	const body = bodyForType(type, text);
 
 	const prefix =
