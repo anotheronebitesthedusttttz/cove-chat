@@ -57,8 +57,35 @@ type MessageDTO struct {
 	ReplyToID string            `json:"reply_to_id,omitempty"`
 	SentAt    time.Time         `json:"sent_at"`
 	EditedAt  *time.Time        `json:"edited_at,omitempty"`
+	// Location is the place of a `location` message (never a live share's moving position).
+	Location *LocationDTO `json:"location,omitempty"`
+	// Contact is the card of a `contact` message.
+	Contact *ContactDTO `json:"contact,omitempty"`
 	// Mentioned is true when the message mentions the receiving bot by @username or replies to one of its messages.
 	Mentioned bool `json:"mentioned,omitempty"`
+}
+
+// LocationDTO is a `location` message as a bot sees it.
+type LocationDTO struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Acc     float64 `json:"acc,omitempty"`
+	Name    string  `json:"name,omitempty"`
+	Address string  `json:"address,omitempty"`
+	// Live is true when the person shares their position live; the bot gets the first position only.
+	Live bool `json:"live,omitempty"`
+}
+
+// ContactDTO is a `contact` message as a bot sees it. Self is true when the server checked that the card is the sender's
+// own account; a bot trusts only that flag. Phone and Email are present only on such a card, and only when the person
+// ticked them before sharing.
+type ContactDTO struct {
+	UserID   string `json:"user_id"`
+	Username string `json:"username"`
+	Domain   string `json:"domain"`
+	Self     bool   `json:"self"`
+	Phone    string `json:"phone,omitempty"`
+	Email    string `json:"email,omitempty"`
 }
 
 // MemberEvent is the payload of member_join and member_leave.
@@ -159,6 +186,16 @@ func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot
 			}
 		}
 	}
+	if msg.Type == models.MessageTypeLocation {
+		if plain, ok := Open(s, kek, msg); ok {
+			dto.Location = locationDTO(plain)
+		}
+	}
+	if msg.Type == models.MessageTypeContact {
+		if plain, ok := Open(s, kek, msg); ok {
+			dto.Contact = contactDTO(plain, msg.Self)
+		}
+	}
 	if mentionBot != nil {
 		dto.Mentioned = mentions(dto.Content, mentionBot.Username)
 		if !dto.Mentioned && msg.ReplyToID != "" {
@@ -168,6 +205,28 @@ func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot
 		}
 	}
 	return dto
+}
+
+// locationDTO reads a location body without the end-time check (a live share's end time passes).
+func locationDTO(plain string) *LocationDTO {
+	var b store.LocationBody
+	if json.Unmarshal([]byte(plain), &b) != nil || b.Lat == nil || b.Lng == nil || !store.ValidLatLng(*b.Lat, *b.Lng) {
+		return nil
+	}
+	return &LocationDTO{Lat: *b.Lat, Lng: *b.Lng, Acc: b.Acc, Name: b.Name, Address: b.Address, Live: b.Live != nil}
+}
+
+// contactDTO reads a contact body. Phone and email are passed on only for a card the server marked as the sender's own.
+func contactDTO(plain string, self bool) *ContactDTO {
+	var b store.ContactBody
+	if json.Unmarshal([]byte(plain), &b) != nil || b.UserID == "" {
+		return nil
+	}
+	c := &ContactDTO{UserID: b.UserID, Username: b.Username, Domain: b.Domain, Self: self}
+	if self {
+		c.Phone, c.Email = b.Phone, b.Email
+	}
+	return c
 }
 
 // mentions reports whether text contains @name as a whole word (case-insensitive).

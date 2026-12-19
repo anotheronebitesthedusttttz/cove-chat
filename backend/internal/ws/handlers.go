@@ -11,6 +11,7 @@ import (
 
 	"cove/backend/internal/apistd"
 	"cove/backend/internal/crypto"
+	"cove/backend/internal/logger"
 	"cove/backend/internal/models"
 	"cove/backend/internal/store"
 )
@@ -131,6 +132,11 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 
 	ch, chErr := h.store.GetChannel(body.ChannelID)
 	federated := chErr == nil && ch.IsFederated()
+	if body.Type == models.MessageTypeSOS {
+		// Only the server writes SOS messages (POST /api/safety/sos), so nobody can fake an alert or a contact request.
+		// This also keeps them off shared channels and out of scheduling.
+		return nil, s.reject(body.ChannelID, &messageRejection{Code: sosErrNotSendable, Err: "sos messages are sent with POST /api/safety/sos"})
+	}
 	var pollSettings *models.PollSettings
 	if body.Type == models.MessageTypePoll {
 		// Votes are not relayed to the other server, so a poll there would show different results on each side.
@@ -140,6 +146,28 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 		var perr error
 		if pollSettings, perr = store.ValidatePollSettings(body.Poll, time.Now().UTC()); perr != nil {
 			return nil, s.reject(body.ChannelID, &messageRejection{Code: pollErrInvalid, Err: "poll needs 2 to 10 options and a close time in the future"})
+		}
+	}
+	var location *store.LocationBody
+	if body.Type == models.MessageTypeLocation {
+		// A live position is not relayed to the other server, so a location stays on its own server like a poll.
+		if federated {
+			return nil, s.reject(body.ChannelID, &messageRejection{Code: locationErrUnsupportedFD, Err: "locations are not available in shared channels"})
+		}
+		var rej *messageRejection
+		if location, rej = h.validateLocationMessage(body.ChannelID, body.Compression, body.Nonce, body.Ciphertext, presetID != ""); rej != nil {
+			return nil, s.reject(body.ChannelID, rej)
+		}
+	}
+	selfContact := false
+	if body.Type == models.MessageTypeContact {
+		// A card is local to this server (it names an account here), like a location.
+		if federated {
+			return nil, s.reject(body.ChannelID, &messageRejection{Code: contactErrUnsupportedFD, Err: "contacts are not available in shared channels"})
+		}
+		var rej *messageRejection
+		if selfContact, rej = h.validateContactMessage(s.userID, body.ChannelID, body.Compression, body.Nonce, body.Ciphertext); rej != nil {
+			return nil, s.reject(body.ChannelID, rej)
 		}
 	}
 	if federated {
@@ -204,6 +232,7 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 		ReplyToID:   body.ReplyToID,
 		SentAt:      now,
 		Poll:        pollSettings,
+		Self:        selfContact,
 	}
 	// The preview rides along untouched (and unread) on a text message. It is not forwarded to other servers.
 	if body.Type == models.MessageTypeText && !federated {
@@ -232,6 +261,11 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 	if err := h.store.SaveMessage(msg); err != nil {
 		h.store.ReleaseSlowModeSlot(slot)
 		return nil, fmt.Errorf("persist message: %w", err)
+	}
+	if location != nil && location.Live != nil {
+		if err := h.store.StartLiveLocation(body.ChannelID, msg.ID, location); err != nil {
+			logger.Warnf("location: start live %s: %v", msg.ID, err)
+		}
 	}
 	if s.client != nil {
 		h.clearDraftOnSend(s.userID, body.ChannelID)
@@ -354,6 +388,15 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 	}
 	if msg.Type == models.MessageTypePoll {
 		return fmt.Errorf("poll messages cannot be edited")
+	}
+	if msg.Type == models.MessageTypeLocation {
+		return fmt.Errorf("location messages cannot be edited")
+	}
+	if msg.Type == models.MessageTypeContact {
+		return fmt.Errorf("contact messages cannot be edited")
+	}
+	if msg.Type == models.MessageTypeSOS {
+		return fmt.Errorf("sos messages cannot be edited")
 	}
 
 	ch, err := c.hub.store.GetChannel(body.ChannelID)

@@ -91,7 +91,13 @@ data class ServerVersion(
     // Added by the API standard; every field defaults so an older server (which omits them) still parses.
     @SerialName("api_version") val apiVersion: Int = 0,
     @SerialName("min_client_version") val minClientVersion: String = "",
-    val capabilities: List<String> = emptyList()
+    val capabilities: List<String> = emptyList(),
+    /** The credit line to draw on every map; present while the server has maps on. */
+    @SerialName("maps_attribution") val mapsAttribution: String = "",
+    /** True while the server keeps the area around shared places cached; with its radius (km) and deepest zoom. */
+    @SerialName("maps_area_cache") val mapsAreaCache: Boolean = false,
+    @SerialName("maps_area_radius_km") val mapsAreaRadiusKm: Int = 0,
+    @SerialName("maps_area_max_zoom") val mapsAreaMaxZoom: Int = 0
 )
 
 /** Mirrors `ChannelResponse`. A DM is a channel with 2 members and an empty name. */
@@ -232,7 +238,13 @@ data class Message(
     /** Settings of a `poll` message (plaintext; the question and options are in the ciphertext). */
     val poll: com.cove.chat.polls.PollSettings? = null,
     /** Vote tally of a poll as history lists it (live `poll_update` / `poll_me` events change it); null = no votes. */
-    @SerialName("poll_state") val pollState: com.cove.chat.polls.PollState? = null
+    @SerialName("poll_state") val pollState: com.cove.chat.polls.PollState? = null,
+    /** Moving position of a live `location` message as history lists it (`location_live` events change it); null otherwise. */
+    @SerialName("live_state") val liveState: com.cove.chat.location.LiveState? = null,
+    /** Set by the server on a `contact` message that is the sender's own card: only then may its phone and email be shown. */
+    val self: Boolean = false,
+    /** The moving state of an `sos` message (SOS or emergency-contact request) as history lists it; `sos_update` events change it. */
+    @SerialName("sos_state") val sosState: com.cove.chat.sos.SosState? = null
 )
 
 /** Payload of the `message_delete` WebSocket event. */
@@ -441,6 +453,8 @@ data class SessionInfo(
     val ip: String = "",
     val city: String = "",
     val country: String = "",
+    /** "DB-IP" while locations come from the built-in database; the licence asks for a credit. */
+    @SerialName("location_credit") val locationCredit: String = "",
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("last_active_at") val lastActiveAt: String = "",
     /** True for the session that made the request, i.e. this phone. */

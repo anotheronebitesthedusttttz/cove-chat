@@ -164,6 +164,28 @@ export function toExportMessage(
 		out.invite = { name: inv?.name };
 	} else if (src.type === 'bot') {
 		out.text = parseBotMessage(text)?.text ?? '';
+	} else if (src.type === 'contact') {
+		try {
+			const c = JSON.parse(text ?? '') as { username?: string; domain?: string };
+			out.text = [c.username, c.domain].filter(Boolean).join('@');
+		} catch {
+			out.text = '';
+		}
+	} else if (src.type === 'sos') {
+		try {
+			const sos = JSON.parse(text ?? '') as { kind?: string; note?: string };
+			// "SOS" is the same word in every language the app has; the note is the sender's own words.
+			out.text = sos.kind === 'contact_request' ? 'SOS' : ['SOS', sos.note].filter(Boolean).join(': ');
+		} catch {
+			out.text = '';
+		}
+	} else if (src.type === 'location') {
+		try {
+			const loc = JSON.parse(text ?? '') as { name?: string; address?: string; lat: number; lng: number };
+			out.text = [loc.name, loc.address, `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`].filter(Boolean).join(' · ');
+		} catch {
+			out.text = '';
+		}
 	}
 
 	if (src.reactions?.length) {

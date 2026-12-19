@@ -159,7 +159,7 @@ object Translations {
         p("Message ([#@].*)", { "پیام به ${ltr(it.groupValues[1])}" }, { "رسالة إلى ${ltr(it.groupValues[1])}" },
             { "Написать ${if (it.groupValues[1].startsWith("#")) "в " else ""}${it.groupValues[1]}" },
             { "${it.groupValues[1]} hedefine mesaj" }),
-        p("Download (\\d+(?:[.,]\\d+)?\\s?(?:B|KB|MB|GB))", { "دانلود ${it.groupValues[1]}" }, { "تنزيل ${it.groupValues[1]}" },
+        p("Download (\\d+(?:[.,]\\d+)?\\s?(?:B|KB|MB|GB))", { "دانلود ${ltr(it.groupValues[1])}" }, { "تنزيل ${ltr(it.groupValues[1])}" },
             { "Скачать ${it.groupValues[1]}" },
             { "İndir ${it.groupValues[1]}" }),
         p("Created (.+)", { "ایجاد شده در ${it.groupValues[1]}" }, { "أُنشئت في ${it.groupValues[1]}" },
@@ -254,7 +254,7 @@ object Translations {
             { "أرسل ${mapOf("photo" to "صورة", "file" to "ملفًا", "voice message" to "رسالة صوتية", "video message" to "رسالة فيديو")[it.groupValues[1]]}" },
             { mapOf("photo" to "Отправлено фото", "file" to "Отправлен файл", "voice message" to "Отправлено голосовое сообщение", "video message" to "Отправлено видеосообщение").getValue(it.groupValues[1]) },
             { mapOf("photo" to "Bir fotoğraf gönderdi", "file" to "Bir dosya gönderdi", "voice message" to "Bir sesli mesaj gönderdi", "video message" to "Bir video mesajı gönderdi").getValue(it.groupValues[1]) })
-    ) + CountPatterns + BotsPatterns + Phase0Patterns + FederationPatterns + TypingPatterns + SeenPatterns + ChatPrefsPatterns + ReactionsPatterns + PinsPatterns + LinkPreviewPatterns + GifsPatterns + PollsPatterns + SlowModePatterns + ExportPatterns + OwnerUiPatterns
+    ) + CountPatterns + BotsPatterns + Phase0Patterns + FederationPatterns + TypingPatterns + SeenPatterns + ChatPrefsPatterns + ReactionsPatterns + PinsPatterns + LinkPreviewPatterns + GifsPatterns + PollsPatterns + LocationPatterns + ContactsPatterns + SlowModePatterns + ExportPatterns + OwnerUiPatterns
 
     val fa: Map<String, String> = mapOf(
         "ADMIN" to "مدیر", "OWNER" to "مالک", "MEMBER" to "عضو",
@@ -334,7 +334,7 @@ object Translations {
         "Couldn't read the image." to "خواندن تصویر ممکن نشد.", "Sent" to "ارسال شد", "Attach" to "پیوست", "Chat" to "گفتگو", "Close" to "بستن", "Change password" to "تغییر گذرواژه",
         "Cancel" to "لغو", "Waiting…" to "در انتظار…", "Safety number" to "عدد ایمنی", "Your request was declined." to "درخواست شما رد شد.", "The other person ended the session." to "طرف مقابل نشست را پایان داد.",
         "Couldn't establish the encrypted session." to "برقراری نشست رمزنگاری‌شده ممکن نشد."
-    ) + ExtraFa + ParityFa + SearchFa + TypingFa + SeenFa + ThemesEmojiFa + BotsFa + Phase0Fa + AdminFa + MarketFa + ReportsQueueFa + JoinLinkFa + FedPanelFa + FedFa + ChatPrefsFa + ReactionsFa + MentionsFa + SavedFa + PinsFa + LinkPreviewFa + GifsFa + ProfileFa + PollsFa + ScheduledFa + DraftsFa + ReportsFa + SlowModeFa + ExportFa + CalendarFa + PushFa + OwnerUiFa + TidewaterFa + VerifiedFa + BotDiscoveryFa + com.cove.chat.data.remote.ApiErrors.fa
+    ) + ExtraFa + ParityFa + SearchFa + TypingFa + SeenFa + ThemesEmojiFa + BotsFa + Phase0Fa + AdminFa + MarketFa + ReportsQueueFa + JoinLinkFa + FedPanelFa + FedFa + ChatPrefsFa + ReactionsFa + MentionsFa + SavedFa + PinsFa + LinkPreviewFa + GifsFa + ProfileFa + PollsFa + LocationFa + ContactsFa + SosFa + LocationPreviewFa + ScheduledFa + DraftsFa + ReportsFa + SlowModeFa + ExportFa + CalendarFa + PushFa + OwnerUiFa + TidewaterFa + VerifiedFa + BotDiscoveryFa + RichFormatFa + com.cove.chat.data.remote.ApiErrors.fa
 
     val ar: Map<String, String> = mapOf(
         "ADMIN" to "مشرف", "OWNER" to "المالك", "MEMBER" to "عضو",
@@ -414,9 +414,9 @@ object Translations {
         "Couldn't read the image." to "تعذرت قراءة الصورة.", "Sent" to "تم الإرسال", "Attach" to "إرفاق", "Chat" to "محادثة", "Change password" to "تغيير كلمة المرور",
         "Waiting…" to "في الانتظار…", "Your request was declined." to "تم رفض طلبك.", "The other person ended the session." to "أنهى الطرف الآخر الجلسة.",
         "Couldn't establish the encrypted session." to "تعذر إنشاء الجلسة المشفرة."
-    ) + ExtraAr + ParityAr + SearchAr + TypingAr + SeenAr + ThemesEmojiAr + BotsAr + Phase0Ar + AdminAr + MarketAr + ReportsQueueAr + JoinLinkAr + FedPanelAr + FedAr + ChatPrefsAr + ReactionsAr + MentionsAr + SavedAr + PinsAr + LinkPreviewAr + GifsAr + ProfileAr + PollsAr + ScheduledAr + DraftsAr + ReportsAr + SlowModeAr + ExportAr + CalendarAr + PushAr + OwnerUiAr + TidewaterAr + VerifiedAr + BotDiscoveryAr + com.cove.chat.data.remote.ApiErrors.ar
+    ) + ExtraAr + ParityAr + SearchAr + TypingAr + SeenAr + ThemesEmojiAr + BotsAr + Phase0Ar + AdminAr + MarketAr + ReportsQueueAr + JoinLinkAr + FedPanelAr + FedAr + ChatPrefsAr + ReactionsAr + MentionsAr + SavedAr + PinsAr + LinkPreviewAr + GifsAr + ProfileAr + PollsAr + LocationAr + ContactsAr + SosAr + LocationPreviewAr + ScheduledAr + DraftsAr + ReportsAr + SlowModeAr + ExportAr + CalendarAr + PushAr + OwnerUiAr + TidewaterAr + VerifiedAr + BotDiscoveryAr + RichFormatAr + com.cove.chat.data.remote.ApiErrors.ar
 
-    val ru: Map<String, String> = CoreRu + ExtraRu + ParityRu + SearchRu + TypingRu + SeenRu + ThemesEmojiRu + BotsRu + Phase0Ru + AdminRu + MarketRu + ReportsQueueRu + JoinLinkRu + FedPanelRu + FedRu + ChatPrefsRu + ReactionsRu + MentionsRu + SavedRu + PinsRu + LinkPreviewRu + GifsRu + ProfileRu + PollsRu + ScheduledRu + DraftsRu + ReportsRu + SlowModeRu + ExportRu + CalendarRu + PushRu + OwnerUiRu + TidewaterRu + VerifiedRu + BotDiscoveryRu + com.cove.chat.data.remote.ApiErrors.ru
+    val ru: Map<String, String> = CoreRu + ExtraRu + ParityRu + SearchRu + TypingRu + SeenRu + ThemesEmojiRu + BotsRu + Phase0Ru + AdminRu + MarketRu + ReportsQueueRu + JoinLinkRu + FedPanelRu + FedRu + ChatPrefsRu + ReactionsRu + MentionsRu + SavedRu + PinsRu + LinkPreviewRu + GifsRu + ProfileRu + PollsRu + LocationRu + ContactsRu + SosRu + LocationPreviewRu + ScheduledRu + DraftsRu + ReportsRu + SlowModeRu + ExportRu + CalendarRu + PushRu + OwnerUiRu + TidewaterRu + VerifiedRu + BotDiscoveryRu + RichFormatRu + com.cove.chat.data.remote.ApiErrors.ru
 
-    val tr: Map<String, String> = CoreTr + ExtraTr + ParityTr + SearchTr + TypingTr + SeenTr + ThemesEmojiTr + BotsTr + Phase0Tr + AdminTr + MarketTr + ReportsQueueTr + JoinLinkTr + FedPanelTr + ScreensTr + FedTr + ChatPrefsTr + ReactionsTr + MentionsTr + SavedTr + PinsTr + LinkPreviewTr + GifsTr + ProfileTr + PollsTr + ScheduledTr + DraftsTr + ReportsTr + SlowModeTr + ExportTr + CalendarTr + PushTr + OwnerUiTr + TidewaterTr + VerifiedTr + BotDiscoveryTr + com.cove.chat.data.remote.ApiErrors.tr
+    val tr: Map<String, String> = CoreTr + ExtraTr + ParityTr + SearchTr + TypingTr + SeenTr + ThemesEmojiTr + BotsTr + Phase0Tr + AdminTr + MarketTr + ReportsQueueTr + JoinLinkTr + FedPanelTr + ScreensTr + FedTr + ChatPrefsTr + ReactionsTr + MentionsTr + SavedTr + PinsTr + LinkPreviewTr + GifsTr + ProfileTr + PollsTr + LocationTr + ContactsTr + SosTr + LocationPreviewTr + ScheduledTr + DraftsTr + ReportsTr + SlowModeTr + ExportTr + CalendarTr + PushTr + OwnerUiTr + TidewaterTr + VerifiedTr + BotDiscoveryTr + RichFormatTr + com.cove.chat.data.remote.ApiErrors.tr
 }

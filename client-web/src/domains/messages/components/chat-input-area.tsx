@@ -6,11 +6,12 @@ import { IconCalendarClock, IconKeyboard, IconSmile } from '@cove-suite/icons';
 import VoiceRecorder from '@/domains/recording/components/voice-recorder';
 import { otherServers } from '@/domains/federation/utils/federation';
 import { CreatePollDialog } from '@/domains/polls/components/create-poll-dialog';
+import { lazyLocation } from '@/domains/location/lazy';
+import { lazyContacts } from '@/domains/contacts/lazy';
 import { useAppStore } from '@/store/store';
 import type { PollSettings } from '@/types/api';
 import { wsSendMessage } from '@/ws';
 import { ComposerActionButton } from '@/domains/recording/components/composer-action-button';
-import { VideoMessageRecorderModal } from '@/domains/recording/components/video-message-recorder-modal';
 import { useAuthStore, getChannelDisplayName } from '@/store/store';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { isDirectMessage, isSavedChannel } from '@/utils/channel';
@@ -65,6 +66,19 @@ import { ScheduleDialog } from '@/domains/scheduled/components/schedule-dialog';
 import { ScheduledList } from '@/domains/scheduled/components/scheduled-list';
 import { useChannelScheduled, useScheduledActions } from '@/domains/scheduled/hooks/use-scheduled';
 import { scheduleAvailable } from '@/domains/scheduled/utils/scheduled';
+
+// The camera recorder (media capture, encoding) loads when someone opens it.
+const VideoMessageRecorderModal = React.lazy(() =>
+	import('@/domains/recording/components/video-message-recorder-modal').then((m) => ({ default: m.VideoMessageRecorderModal })),
+);
+
+// The map picker loads on demand.
+const LocationSender = lazyLocation(() => import('@/domains/location/components/location-sender'));
+// The contact picker loads on demand.
+const ContactSender = lazyContacts(() => import('@/domains/contacts/components/contact-sender'));
+
+// The formatting help (button content and cheat sheet) loads on demand; the composer shows an empty slot meanwhile.
+const FormattingHelp = React.lazy(() => import('./formatting-help').then((m) => ({ default: m.FormattingHelp })));
 
 interface ChatInputAreaProps {
 	channel: Channel;
@@ -316,6 +330,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 		return ok;
 	};
 
+	const [contactOpen, setContactOpen] = useState(false);
+	const canContact = useServerCapabilities().supports('contacts') && otherServers(channel).length === 0;
+	const [locationOpen, setLocationOpen] = useState(false);
+	const canLocation = useServerCapabilities().supports('location') && otherServers(channel).length === 0;
+
 	const [pollOpen, setPollOpen] = useState(false);
 	const createPoll = async (body: string, settings: PollSettings): Promise<boolean> => {
 		if (useAppStore.getState().wsState !== 'connected') return false;
@@ -424,6 +443,8 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 					<AttachMenu
 							compact={isSmall}
 							onPick={filePicker.open}
+							onLocation={canLocation ? () => setLocationOpen(true) : undefined}
+							onContact={canContact ? () => setContactOpen(true) : undefined}
 							onPoll={otherServers(channel).length === 0 ? () => setPollOpen(true) : undefined}
 							onSchedule={scheduleAvailable(channel) ? () => setScheduleText(inputText.trim()) : undefined}
 							scheduleDisabled={!canSchedule}
@@ -467,6 +488,9 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 <CountBadge count={scheduled.length} className="pointer-events-none absolute -end-0.5 top-0 h-4 min-w-4 text-[10px]" />
 							</button>
 						)}
+						<React.Suspense fallback={<span className={iconButtonClass} aria-hidden />}>
+							<FormattingHelp buttonClass={iconButtonClass} iconSize={iconSize} />
+						</React.Suspense>
 						<button
 								type="button"
 								data-emoji-toggle
@@ -563,6 +587,16 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			)}
 
 			<CreatePollDialog open={pollOpen} onOpenChange={setPollOpen} onCreate={createPoll} />
+			{contactOpen && (
+				<React.Suspense fallback={null}>
+					<ContactSender channel={channel} replyToId={replyTo?.id} onSent={replyTo ? onCancelReply : undefined} onClose={() => setContactOpen(false)} />
+				</React.Suspense>
+			)}
+			{locationOpen && (
+				<React.Suspense fallback={null}>
+					<LocationSender channelId={channel.id} replyToId={replyTo?.id} onSent={replyTo ? onCancelReply : undefined} onClose={() => setLocationOpen(false)} />
+				</React.Suspense>
+			)}
 
 			<ScheduleDialog
 				open={scheduleText !== null}
@@ -572,11 +606,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			/>
 			<ScheduledList channelId={channel.id} open={scheduledListOpen} onOpenChange={setScheduledListOpen} />
 
-			<VideoMessageRecorderModal
-				open={showVideoRecorder}
-				onClose={() => setShowVideoRecorder(false)}
-				onSend={sendVideo}
-			/>
+			{showVideoRecorder && (
+				<React.Suspense fallback={null}>
+					<VideoMessageRecorderModal open={showVideoRecorder} onClose={() => setShowVideoRecorder(false)} onSend={sendVideo} />
+				</React.Suspense>
+			)}
 		</div>
 	);
 };

@@ -387,12 +387,23 @@ low | medium | high (about 12k, 50k and 200k hashes on average)
 
 ## `[sessions]`
 
-Users can see and terminate their signed-in devices (Settings > Privacy). A city/country needs a MaxMind
-GeoLite2-City database (free download from maxmind.com); lookups are offline, IPs never leave this server.
+Users can see and terminate their signed-in devices (Settings > Privacy), and get a "new login" message with
+the place. The place comes from the free DB-IP Lite database (CC BY 4.0, credited as "IP location by DB-IP"):
+the server downloads it into its data folder in the background and refreshes it monthly. Lookups are offline,
+so IPs never leave this server. Changeable live from the admin panel.
+
+### `sessions.geoip`
+
+Default: `"country"` (commented out in the example; optional)
+
+off | country (about 4 MB download) | city (about 60 MB download, 130 MB on disk)
 
 ### `sessions.geoip_db_path`
 
 Default: `"/etc/cove/GeoLite2-City.mmdb"` (commented out in the example; optional)
+
+To use your own MaxMind GeoLite2-City database instead (free download from maxmind.com), set its path here;
+it wins over the built-in one and geoip is then ignored.
 
 ### `sessions.login_notifications`
 
@@ -686,6 +697,91 @@ Whisper in every client and makes the server refuse whisper requests; nothing is
 ### `whisper.enabled`
 
 Default: `true` (commented out in the example; optional)
+
+## `[maps]`
+
+Maps for location messages. Map tiles and place search go through this server, so people's devices never contact the
+tile host and it never learns who looks at which place. Every key can be changed live from the admin panel. false
+turns maps off: location messages then show coordinates and an "Open in maps" link.
+
+### `maps.enabled`
+
+Default: `true` (commented out in the example; optional)
+
+### `maps.tile_url`
+
+Default: `"https://tile.openstreetmap.org/{z}/{x}/{y}.png"` (commented out in the example; optional)
+
+The default is the public OpenStreetMap tile server. Its usage policy (https://operations.osmfoundation.org/policies/tiles/)
+allows light use only, and requires a proper User-Agent and credit line, which this server sends. This server caches
+tiles so a small server stays within the policy. For a busy server, point tile_url at your own tile server or a
+commercial provider: any URL with {z}, {x} and {y} in it works, and the credit line below should name that provider.
+
+### `maps.attribution`
+
+Default: `"© OpenStreetMap"` (commented out in the example; optional)
+
+### `maps.search_enabled`
+
+Default: `true` (commented out in the example; optional)
+
+place search and "name this place"; false: the picker is drag-the-map only
+
+### `maps.search_url`
+
+Default: `"https://nominatim.openstreetmap.org"` (commented out in the example; optional)
+
+a Nominatim-compatible server
+
+### `maps.cache_mb`
+
+Default: `200` (commented out in the example; optional)
+
+tile cache on disk (under the data directory); least recently used tiles go first
+
+### `maps.cache_days`
+
+Default: `7` (commented out in the example; optional)
+
+how long a cached tile is used before it is fetched again
+
+### `maps.area_cache`
+
+Default: `false` (commented out in the example; optional)
+
+Offline areas: when on, the server warms its tile cache around the places and SOS people share (every zoom from 10 up to
+area_max_zoom, within area_radius_km), slowly (2 tiles per second) and only inside cache_mb. It is off by default and the
+server refuses to turn it on while tile_url is the public OpenStreetMap server, whose usage policy forbids bulk
+prefetching: use it only with your own tile host or a provider that allows it.
+
+### `maps.area_radius_km`
+
+Default: `2` (commented out in the example; optional)
+
+1 to 10
+
+### `maps.area_max_zoom`
+
+Default: `16` (commented out in the example; optional)
+
+10 to 19
+
+## `[safety]`
+
+SOS and emergency contacts (Settings > Safety). People ask up to 5 others to be their emergency contacts; an SOS sends
+them the person's live location and a note, even when they muted the chat. It never calls emergency services. Both
+keys can be changed live from the admin panel. sos_enabled = false turns it off: the endpoints answer 404 sos_disabled
+and clients hide it (nothing is deleted).
+
+### `safety.sos_enabled`
+
+Default: `true` (commented out in the example; optional)
+
+### `safety.help_channel_id`
+
+Default: `""` (commented out in the example; optional)
+
+a channel of this server (a campus or company safety team) every SOS is also posted in
 
 ## `[bots]`
 

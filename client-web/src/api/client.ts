@@ -114,7 +114,8 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-	(res) => res.data, // Strip AxiosResponse wrapper
+	// Strip the AxiosResponse wrapper, except for a call that asks for the headers too (`apiGetBinaryWithHeaders`).
+	(res) => ((res.config as { keepResponse?: boolean }).keepResponse ? res : res.data),
 	(error: AxiosError) => {
 		if (error.code === 'ECONNABORTED' || !error.response) {
 			logger.error('Network error', { url: error.config?.url, error });
@@ -636,6 +637,12 @@ export async function apiGetFile(
  *
  * @param path - API path such as `/api/emoji/styles/noto/<version>/sheet.webp`.
  */
+/** Like {@link apiGetBinary} but also returns the response headers (a tile's `Cache-Control`). */
+export async function apiGetBinaryWithHeaders(path: string): Promise<{ data: ArrayBuffer; headers: Record<string, unknown> }> {
+	const res = (await apiClient.get(path, { responseType: 'arraybuffer', keepResponse: true } as never)) as unknown as { data: ArrayBuffer; headers: Record<string, unknown> };
+	return { data: res.data, headers: res.headers };
+}
+
 export async function apiGetBinary(path: string) {
 	return request<ArrayBuffer>(apiClient.get(path, { responseType: 'arraybuffer' }));
 }
@@ -664,6 +671,14 @@ export interface VersionInfo {
 	api_version?: number;
 	min_client_version?: string;
 	capabilities?: string[];
+	/** The credit line to draw on every map; present while the server's `maps` capability is. */
+	maps_attribution?: string;
+	/** True while the server keeps the area around shared places cached (`[maps] area_cache`), with its radius (km) and deepest zoom. */
+	maps_area_cache?: boolean;
+	maps_area_radius_km?: number;
+	maps_area_max_zoom?: number;
+	/** Days a tile stays valid on the server. */
+	maps_cache_days?: number;
 }
 
 /** The page data `POST /api/link-preview` returns (only when the admin enabled it; 404 otherwise). */

@@ -1,4 +1,8 @@
+import { stripMarkdown } from '@/lib/markdown';
 import type { BotButton, BotButtonStyle, BotMessageBody } from '../types/bots.types';
+
+/** What a request button may ask for; a button with an unknown request (from a newer server) is dropped. */
+const REQUESTS: readonly string[] = ['location', 'contact'];
 
 const STYLES: readonly BotButtonStyle[] = ['primary', 'secondary', 'danger'];
 
@@ -20,10 +24,12 @@ function parseButton(v: unknown): BotButton | null {
 	if (!isRecord(v) || typeof v.label !== 'string' || v.label.trim() === '') return null;
 	const customId = typeof v.custom_id === 'string' && v.custom_id !== '' ? v.custom_id : undefined;
 	const url = typeof v.url === 'string' && v.url !== '' ? v.url : undefined;
-	if ((customId === undefined) === (url === undefined)) return null;
+	const request = typeof v.request === 'string' && REQUESTS.includes(v.request) ? (v.request as 'location' | 'contact') : undefined;
+	if (typeof v.request === 'string' && request === undefined) return null;
+	if ([customId, url, request].filter((x) => x !== undefined).length !== 1) return null;
 	if (url !== undefined && !isSafeButtonUrl(url)) return null;
 	const style = STYLES.includes(v.style as BotButtonStyle) ? (v.style as BotButtonStyle) : 'secondary';
-	return { label: v.label, style, custom_id: customId, url, disabled: v.disabled === true };
+	return { label: v.label, style, custom_id: customId, url, request, disabled: v.disabled === true };
 }
 
 /**
@@ -50,10 +56,12 @@ export function parseBotMessage(text: string | undefined): BotMessageBody | null
 			if (buttons.length > 0) rows.push(buttons);
 		}
 	}
-	return { v: typeof raw.v === 'number' ? raw.v : 1, text: raw.text, buttons: rows };
+	return { v: typeof raw.v === 'number' ? raw.v : 1, text: raw.text, buttons: rows, format: raw.format === 'plain' ? 'plain' : 'markdown' };
 }
 
 /** Plain-text form of a bot message for previews and quoting. */
 export function botMessagePreview(text: string | undefined): string {
-	return parseBotMessage(text)?.text ?? '';
+	const body = parseBotMessage(text);
+	if (!body) return '';
+	return body.format === 'plain' ? body.text : stripMarkdown(body.text);
 }

@@ -40,6 +40,8 @@ import androidx.compose.material3.Icon
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.mirrorInRtl
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +77,7 @@ private enum class SettingsPage(val title: String) {
     Account("My Account"),
     Friends("Friends"),
     Privacy("Privacy & Safety"),
+    Safety("Safety"),
     Devices("Devices"),
     Appearance("Appearance"),
     Notifications("Notifications"),
@@ -88,6 +91,7 @@ private enum class SettingsPage(val title: String) {
         Account -> CoveStyledIcons.User
         Friends -> CoveStyledIcons.Users
         Privacy -> CoveStyledIcons.Shield
+        Safety -> androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.cove.chat.R.drawable.ic_cove_life_buoy)
         Devices -> CoveStyledIcons.Devices
         Appearance -> CoveStyledIcons.Palette
         Notifications -> CoveStyledIcons.Bell
@@ -113,6 +117,8 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
     var serverRole by remember { mutableStateOf(app.preferencesManager.serverRole) }
     // The Bots page exists only on servers with the Bot API (capability `bots`).
     var botsSupported by remember { mutableStateOf(false) }
+    // The Safety page (emergency contacts and SOS) exists only while the server has SOS on.
+    val sosOn by app.serverFeatures.sos.collectAsState()
     LaunchedEffect(Unit) { app.apiClient.getVersion().onSuccess { botsSupported = com.cove.chat.data.remote.ApiStandard.supportsBots(it.capabilities) } }
     LaunchedEffect(Unit) { app.apiClient.getMe().onSuccess { serverRole = app.preferencesManager.serverRole } }
 
@@ -121,6 +127,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
     fun logout() {
         scope.launch {
             app.apiClient.logout()
+            com.cove.chat.sos.SosManager.reset(app)
             app.webSocketManager.disconnect()
             app.whisperManager.reset()
             app.draftSync.reset()
@@ -151,7 +158,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
             Column(Modifier.padding(horizontal = 12.dp)) {
                 // Quiet entry, only while a newer version exists (never a dialog).
                 UpdateSettingsEntry { page = SettingsPage.Updates }
-                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy, SettingsPage.Devices).forEach { item ->
+                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
                     CoveListRow(
                         title = item.title,
                         selected = item == SettingsPage.Account,
@@ -215,6 +222,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                     SettingsPage.Friends -> FriendsPage(onOpenChat, onStartWhisper)
                     SettingsPage.Account -> AccountSettings(onLogout = { logout() })
                     SettingsPage.Privacy -> PrivacySettings()
+                    SettingsPage.Safety -> SafetySettings()
                     SettingsPage.Devices -> DevicesPage()
                     SettingsPage.Notifications -> NotificationSettings()
                     SettingsPage.Voice -> VoiceSettings()
@@ -267,10 +275,10 @@ private fun AppearancePage() {
     Text("LANGUAGE", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
     Column(Modifier.fillMaxWidth().clip(CoveShapes.md).border(1.dp, c.border, CoveShapes.md).padding(4.dp)) {
-        listOf(Triple("en", "English", "English"), Triple("fa", "Persian", "فارسی"), Triple("ar", "Arabic", "العربية"), Triple("ru", "Russian", "Русский"), Triple("tr", "Turkish", "Türkçe")).forEach { (code, name, native) ->
+        listOf(Triple("en", "English", "English"), Triple("fa", "Persian", "فارسی"), Triple("ar", "Arabic", "العربية"), Triple("ru", "Russian", "Русский"), Triple("tr", "Turkish", "Türkçe")).forEach { (code, _, native) ->
             val on = AppLanguage.code == code
             CoveListRow(
-                title = name, subtitle = native, selected = on,
+                title = native, subtitle = null, selected = on,
                 onClick = { AppLanguage.code = code; prefs.language = code },
                 contentPadding = PaddingValues(Spacing.md),
                 trailing = if (on) ({ Icon(CoveStyledIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null

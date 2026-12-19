@@ -196,8 +196,10 @@ return value means a pointer was out of range.
 
 | Import | Request | Result | Needs |
 | --- | --- | --- | --- |
-| `send_message` | `channel_id`, `text`, `reply_to?` | `message_id` | action `send_message` |
-| `edit_message` | `channel_id`, `message_id`, `text` | | `edit_own_messages` |
+| `send_message` | `channel_id`, `text`, `reply_to?`, `format?` | `message_id` | action `send_message` |
+| `send_location` | `channel_id`, `lat`, `lng`, `name?`, `address?`, `reply_to?` | `message_id` | action `send_message` (a place, never a live location; latitude -90..90, longitude -180..180) |
+| `send_contact` | `channel_id`, `user_id`, `reply_to?` | `message_id` | action `send_message` (a card of the bot itself, an active member of the channel or a person who started the bot; never carries phone or email; refused in channels shared with another server) |
+| `edit_message` | `channel_id`, `message_id`, `text`, `format?` | | `edit_own_messages` |
 | `delete_message` | `channel_id`, `message_id` | | `delete_own_messages` |
 | `react` | `channel_id`, `message_id`, `emoji`, `remove?` | | `react` |
 | `pin_message` | `channel_id`, `message_id`, `unpin?` | | `manage_pins` |
@@ -214,6 +216,8 @@ return value means a pointer was out of range.
 | `log` | `level`, `message` | | |
 | `result` | (buffer only) | | |
 
+`format` is `markdown` (the default) or `plain`. Markdown text renders like a person's message, with highlighted code blocks and `$maths$` (see the Bot API guide); `plain` is shown exactly as sent. In the Go SDK, `covebot.SendMessage`, `Reply` and `EditMessage` take an optional `covebot.Plain()` (or `covebot.Markdown()`) argument.
+
 Error codes: `invalid_request`, `permission_denied`, `not_found`, `rate_limited`, `quota_exceeded`, `forbidden_host`, `reply_too_large`,
 `network_error`, `not_in_channel`, `internal`.
 
@@ -228,6 +232,8 @@ Messages go through a per bot and chat rate limit (burst 5, 2 a second).
 | --- | --- | --- |
 | `command` | `command: {name,args,options?}`, `message: {id,text,reply_to?,mentioned?}` | `commands` |
 | `message` | `message` | `messages`, or `mentions` when the bot is mentioned |
+| `message.location` | `message: {id,reply_to?,mentioned?}`, `location: {lat,lng,acc?,name?,address?,live?}` | `messages`, or `mentions` when the bot is mentioned (a person sent a place; `live` is true when it is shared live, only the first position is delivered) |
+| `message.contact` | `message: {id,reply_to?,mentioned?}`, `contact: {user_id,username,domain,self,phone?,email?}` | `messages`, or `mentions` when the bot is mentioned (a person sent a card; `phone` and `email` come only on their own card and only when they ticked them) |
 | `member_join` | | `member_join` |
 | `reaction` | `reaction: {message_id,emoji,added}` | `reactions` |
 | `schedule` | `schedule: {name,payload}` | `schedule` |

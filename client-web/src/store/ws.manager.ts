@@ -29,6 +29,15 @@ import { botKeys } from '@/domains/bots/api/bots.api';
 import type { BotKeyboard } from '@/domains/bots/types/bots.types';
 import { fetchMessagePage } from '@/hooks/useMessages';
 import { applyPollMe, applyPollUpdate, mapPollMessage, markPollClosed, pollErrorKey, type PollMe, type PollUpdate } from '@/domains/polls/utils/polls';
+import type { LocationLiveEvent } from '@/domains/location/utils/location-core';
+import { stopLiveSharesIfLoaded } from '@/domains/location/store/live-stop';
+import { resetActiveSos } from '@/domains/sos/store/active-sos';
+import type { SosUpdateEvent } from '@/domains/sos/utils/sos-core';
+
+// Live location handling (geolocation watch, throttle, bubbles) loads on the first location event, not with the app.
+const location = () => import('@/domains/location/ws-handlers');
+// SOS handling (cards, notifications, the contact lists) loads on the first SOS event or message.
+const sos = () => import('@/domains/sos/ws-handlers');
 import { applyReactionToPages, reactionErrorKey, type ReactionUpdate } from '@/domains/reactions/utils/reactions';
 import { mergeLatestPage } from '@/domains/messages/utils/catch-up';
 import { applyPinUpdate, removePinOf, type DecryptedPin, type PinsUpdate } from '@/domains/pins/utils/pins';
@@ -188,6 +197,8 @@ export function initWebSocket() {
 		useTypingStore.getState().clear(msg.channel_id, msg.sender_id);
 		// Slow mode: my own message (from any of my devices) starts the wait for the next one.
 		if (msg.sender_id === currentUserId) {
+			// My live location was accepted: start sending positions for it.
+			if (msg.type === 'location') void location().then((m) => m.onOwnLocation(msg));
 			const next = deadlineAfterOwnMessage(performance.now(), channels.find((c) => c.id === msg.channel_id));
 			if (next !== undefined) useSlowModeStore.getState().set(msg.channel_id, next);
 		}
@@ -234,6 +245,15 @@ export function initWebSocket() {
 			pageFocused: document.hasFocus(),
 		});
 		const mention = mentionKindFor(msg, currentUserId);
+		// An SOS message decides for itself whether it rings through a muted chat (only an alert from someone whose
+		// emergency contact I am does), so the ordinary notification below stays out of its way.
+		if (msg.type === 'sos' && !plan.viewing) {
+			incrementUnread(msg.channel_id);
+			void sos().then((m) => m.onIncomingSos(msg, plan.showPopup));
+			return;
+		}
+		// An alert from someone whose emergency contact I am sounds and pops up even in the chat I am looking at.
+		if (msg.type === 'sos' && plan.viewing) void sos().then((m) => m.onIncomingSos(msg, plan.showPopup, true));
 		if (plan.viewing) {
 			// A mention that arrives in the open chat joins the "jump to next mention" list.
 			if (mention !== 'none') useMentionStore.getState().add(msg.channel_id, [msg.id]);
@@ -438,6 +458,14 @@ export function initWebSocket() {
 			toast.error(i18n.t('slowMode.refused', { time: formatCountdown((deadline - performance.now()) / 1000) }));
 			return;
 		}
+		if (code === 'location_invalid' || code === 'federation_unsupported_type') {
+			void location().then((m) => m.onLocationRefused(code, (payload as { channel_id?: string }).channel_id));
+			if (code === 'location_invalid') return;
+		}
+		if (code === 'contact_invalid') {
+			toast.error(i18n.t('apiErrors.contact_invalid'));
+			return;
+		}
 		if (code === 'poll_unsupported' || code === 'poll_invalid') {
 			toast.error(i18n.t(pollErrorKey(code)));
 			return;
@@ -460,6 +488,13 @@ export function initWebSocket() {
 		const code = (payload as { code?: string } | null)?.code;
 		toast.error(i18n.t(reactionErrorKey(code)));
 	});
+
+	// Someone's live location moved, or ended. Every loaded chat is updated, not just the open one.
+	onWS('location_live', (payload: unknown) => void location().then((m) => m.onLocationLive(payload as LocationLiveEvent)));
+
+	// An SOS changed (a position, "I'm safe", someone on the way), or an emergency-contact request was answered.
+	onWS('sos_update', (payload: unknown) => void sos().then((m) => m.onSosUpdate(payload as SosUpdateEvent)));
+	onWS('safety_contact', () => void sos().then((m) => m.onSafetyContact()));
 
 	// A poll's tally changed (anyone voted, or it was closed). Every loaded chat is updated, not just the open one.
 	onWS('poll_update', (payload: unknown) => {
@@ -629,6 +664,10 @@ export function connectWS(token?: string) {
 }
 
 export function disconnectWS() {
+	// Signing out (or losing the session) ends every live location this tab was sharing.
+	stopLiveSharesIfLoaded();
+	// Signing out stops sending positions for a running SOS; it is picked up again from the server at the next sign-in.
+	resetActiveSos();
 	wsDisconnect();
 	useScheduledStore.getState().reset();
 	useSlowModeStore.getState().reset();

@@ -9,6 +9,8 @@ export interface BotButton {
 	style?: BotButtonStyle;
 	custom_id?: string;
 	url?: string;
+	/** A button that asks for something instead of calling the bot: `location` opens a consent dialog and sends a visible location message. */
+	request?: 'location' | 'contact';
 	disabled?: boolean;
 }
 
@@ -17,6 +19,8 @@ export interface BotMessageBody {
 	v: number;
 	text: string;
 	buttons?: BotButton[][];
+	/** `markdown` (the default) renders like a person's message; `plain` shows the text exactly as sent. */
+	format?: 'markdown' | 'plain';
 }
 
 export type CommandOptionType = 'string' | 'integer' | 'number' | 'boolean' | 'user';
