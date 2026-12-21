@@ -17,7 +17,7 @@ import { textDirection } from '@/utils/text-direction';
 import { SwipeIndicator } from '@/domains/messages/components/swipe-indicator';
 import { useSwipeGesture } from '@/domains/messages/hooks/use-swipe-gesture';
 import { ReactionChips } from '@/domains/reactions/components/reaction-chips';
-import { myReaction, reactionBlock, reactionErrorKey, reactionToggle } from '@/domains/reactions/utils/reactions';
+import { QUICK_REACTIONS, myReaction, reactionBlock, reactionErrorKey, reactionToggle } from '@/domains/reactions/utils/reactions';
 import { RetryButton } from '@/domains/messages/components/retry-button';
 import { JoinPreview } from './JoinPreview';
 import { InviteMessage } from './InviteMessage';
@@ -33,7 +33,7 @@ import { stripMarkdown } from '@/lib/markdown';
 import { UserProfileModal } from '../UserProfileModal';
 import { ReportDialog } from '@/domains/reports/components/report-dialog';
 import { canReportMessage } from '@/domains/reports/utils/reports';
-import { EmojiText } from '@/domains/emoji/components/emoji';
+import { Emoji, EmojiText } from '@/domains/emoji/components/emoji';
 import { BigEmoji } from '@/domains/emoji/components/big-emoji';
 import { StickerMessage } from '@/domains/stickers/components/sticker-message';
 import { PollMessage } from '@/domains/polls/components/poll-message';
@@ -606,25 +606,56 @@ export const MessageItem = memo(
 					className={`flex flex-1 min-w-0 relative z-10 ${bubble ? `items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'}` : ''}`}
 					data-swiping="false"
 				>
-					{/* The one hover affordance: a quiet "more" button that opens the same menu as a right-click. */}
+					{/* Hover toolbar: the quick reactions are one click away, and "more" opens the same menu as a right-click. */}
 					{canAct && !isMobile && (
-						<button
-							type="button"
+						<div
+							role="toolbar"
+							aria-label={t('chat.menu.quick_reactions')}
 							data-no-swipe
-							aria-haspopup="menu"
-							aria-label={t('chat.menu.more')}
-							title={t('chat.menu.more')}
-							onClick={(e) => {
-								e.stopPropagation();
-								const r = e.currentTarget.getBoundingClientRect();
-								e.currentTarget.dispatchEvent(
-									new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left, clientY: r.bottom + 4 }),
-								);
-							}}
-							className="absolute end-1 -top-2.5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border/60 bg-background/90 text-muted-foreground opacity-0 shadow-sm outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+							className="absolute end-1 -top-3 z-20 flex items-center gap-0.5 rounded-full border border-border/60 bg-background/95 p-1 opacity-0 shadow-md transition-opacity focus-within:opacity-100 group-hover:opacity-100"
 						>
-							<IconMore size={14} aria-hidden />
-						</button>
+							{canReact &&
+								QUICK_REACTIONS.map((emoji) => {
+									const mine = myReaction(msg.reactions) === emoji;
+									return (
+										<button
+											key={emoji}
+											type="button"
+											data-no-swipe
+											aria-label={t('chat.menu.react_with', { emoji })}
+											title={t('chat.menu.react_with', { emoji })}
+											aria-current={mine ? 'true' : undefined}
+											data-mine={mine ? 'true' : undefined}
+											onClick={(e) => {
+												e.stopPropagation();
+												react(emoji);
+											}}
+											className={`flex h-7 w-7 items-center justify-center rounded-full p-0 transition-transform hover:scale-110 focus-visible:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+												mine ? 'bg-primary/20 ring-1 ring-primary/40' : 'hover:bg-accent'
+											}`}
+										>
+											<Emoji char={emoji} size={18} />
+										</button>
+									);
+								})}
+							<button
+								type="button"
+								data-no-swipe
+								aria-haspopup="menu"
+								aria-label={t('chat.menu.more')}
+								title={t('chat.menu.more')}
+								onClick={(e) => {
+									e.stopPropagation();
+									const r = e.currentTarget.getBoundingClientRect();
+									e.currentTarget.dispatchEvent(
+										new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left, clientY: r.bottom + 4 }),
+									);
+								}}
+								className="flex h-7 w-7 items-center justify-center rounded-full p-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							>
+								<IconMore size={14} aria-hidden />
+							</button>
+						</div>
 					)}
 
 				<ConfirmModal
