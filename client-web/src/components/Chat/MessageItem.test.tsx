@@ -133,10 +133,19 @@ describe('MessageItem', () => {
 			onForward.mockClear();
 		});
 
-		it('has no hover toolbar, only one subtle more button', () => {
+		it('shows the quick reactions and the more button on the hover toolbar', () => {
 			renderItem('hello');
 			expect(screen.queryByTitle('chat.action_reply')).toBeNull();
+			expect(screen.getAllByRole('button', { name: 'chat.menu.react_with' })).toHaveLength(6);
 			expect(screen.getAllByRole('button', { name: 'chat.menu.more' })).toHaveLength(1);
+		});
+
+		it('picks a reaction straight from the hover toolbar', () => {
+			wsSetReaction.mockClear();
+			renderItem('hello');
+			const items = screen.getAllByRole('button', { name: 'chat.menu.react_with' });
+			fireEvent.click(items[0]);
+			expect(wsSetReaction).toHaveBeenLastCalledWith('c1', 'm1', '👍', true);
 		});
 
 		it('opens on right-click with a labelled menu, a quick reaction strip and the actions', async () => {
