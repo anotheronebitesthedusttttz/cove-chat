@@ -12,7 +12,6 @@ import { DesktopTitleBar } from './components/desktop/desktop-titlebar';
 import { UpdateSync } from './domains/desktop/components/update-sync';
 import { LockScreen } from './domains/security/components/lock-screen';
 import { useAutoLock } from './domains/security/hooks/use-auto-lock';
-import { initTabNotifications } from './utils/tab-notify';
 import { useLockStore } from './domains/security/store/lock.store';
 import { ThemePreviewBar } from './domains/themes/components/theme-preview-bar';
 import { getThemeEngine } from './domains/themes/utils/theme-engine';
@@ -48,7 +47,18 @@ function AppContent() {
   const lock = useLockStore(state => state.status);
   useAutoLock();
   // Unread messages put a red dot on the browser tab's icon until everything is read (Slack/Discord style).
-  React.useEffect(() => initTabNotifications(), []);
+  // Loaded on demand: it is not needed for the first paint, and the entry chunk has a size budget.
+  React.useEffect(() => {
+    let stop: (() => void) | undefined;
+    let unmounted = false;
+    void import('./utils/tab-notify').then((m) => {
+      if (!unmounted) stop = m.initTabNotifications();
+    });
+    return () => {
+      unmounted = true;
+      stop?.();
+    };
+  }, []);
   const mode = useAppStore(state => state.mode);
   const themeId = useAppStore(state => state.themeId);
   const customTheme = useAppStore(state => state.customTheme);
