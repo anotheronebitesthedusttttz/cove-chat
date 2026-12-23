@@ -11,13 +11,16 @@ import { useTranslation } from 'react-i18next';
 import { wsEditMessage, wsDeleteMessage, wsSetReaction } from '@/ws';
 import { toast } from 'sonner';
 import { ReactionMorePicker } from '@/domains/reactions/components/reaction-picker';
+import { QuickReactionBar } from '@/domains/reactions/components/quick-reaction-bar';
+import { useQuickBarStore } from '@/domains/reactions/store/quick-bar.store';
+import { feedOf, opensQuickBar, readPress, type Press } from '@/domains/reactions/utils/quick-bar';
 import { MessageContextMenu, type MessageMenuAction } from '@/domains/messages/components/message-context-menu';
 import { openMenuFromKeyboard } from '@/domains/messages/utils/message-menu-keys';
 import { textDirection } from '@/utils/text-direction';
 import { SwipeIndicator } from '@/domains/messages/components/swipe-indicator';
 import { useSwipeGesture } from '@/domains/messages/hooks/use-swipe-gesture';
 import { ReactionChips } from '@/domains/reactions/components/reaction-chips';
-import { QUICK_REACTIONS, myReaction, reactionBlock, reactionErrorKey, reactionToggle } from '@/domains/reactions/utils/reactions';
+import { myReaction, reactionBlock, reactionErrorKey, reactionToggle } from '@/domains/reactions/utils/reactions';
 import { RetryButton } from '@/domains/messages/components/retry-button';
 import { JoinPreview } from './JoinPreview';
 import { InviteMessage } from './InviteMessage';
@@ -33,7 +36,7 @@ import { stripMarkdown } from '@/lib/markdown';
 import { UserProfileModal } from '../UserProfileModal';
 import { ReportDialog } from '@/domains/reports/components/report-dialog';
 import { canReportMessage } from '@/domains/reports/utils/reports';
-import { Emoji, EmojiText } from '@/domains/emoji/components/emoji';
+import { EmojiText } from '@/domains/emoji/components/emoji';
 import { BigEmoji } from '@/domains/emoji/components/big-emoji';
 import { StickerMessage } from '@/domains/stickers/components/sticker-message';
 import { PollMessage } from '@/domains/polls/components/poll-message';
@@ -227,6 +230,18 @@ export const MessageItem = memo(
 			},
 			[channel.id, msg.id, msg.reactions, t],
 		);
+		// The quick reaction bar opens where the message is clicked (mouse and pen; touch keeps the long-press menu).
+		const quickBar = useQuickBarStore((s) => (s.bar?.messageId === msg.id ? s.bar : null));
+		const openQuickBar = useQuickBarStore((s) => s.open);
+		const closeQuickBarFor = useQuickBarStore((s) => s.close);
+		const closeQuickBar = useCallback(() => closeQuickBarFor(msg.id), [closeQuickBarFor, msg.id]);
+		const press = useRef<Press | null>(null);
+		const quickBarAllowed = canReact && !isMobile && !isEditing && !msg.pending && !selecting;
+		useEffect(() => {
+			if (!quickBarAllowed) closeQuickBar();
+		}, [quickBarAllowed, closeQuickBar]);
+		// Leaving the chat (or the row leaving the feed) takes its bar with it.
+		useEffect(() => closeQuickBar, [closeQuickBar]);
 		const [copied, setCopied] = useState(false);
 		// Every name, tag and mention of this message opens the profile; names of people outside the chat are looked up.
 		const profile = useOpenProfileByUsername(user?.domain);
@@ -249,13 +264,14 @@ export const MessageItem = memo(
 
 		/** Remembers what the menu opened on, before it opens: a link under the pointer and any text selected in this message. */
 		const rememberMenuTarget = useCallback((target: EventTarget | null) => {
+			closeQuickBar();
 			const link = (target as Element | null)?.closest?.('a[href]');
 			const selection = window.getSelection?.()?.toString() ?? '';
 			setMenuTarget({
 				link: link ? (link.getAttribute('href') ?? '').replace(/^mailto:/, '') : undefined,
 				selection: selection.trim() ? selection : undefined,
 			});
-		}, []);
+		}, [closeQuickBar]);
 
 		/** Resolves a typed @username to a channel member id (names are unique, compared case-insensitively). */
 		const memberIdForMention = (username: string) =>
@@ -442,9 +458,9 @@ export const MessageItem = memo(
 								</div>
 							</div>
 						) : packShareId ? (
-							<PackShareCard packId={packShareId} />
+							<div data-no-quick-bar className="contents"><PackShareCard packId={packShareId} /></div>
 						) : emojiClass.kind !== 'normal' && msg.text ? (
-							<div className={msg.pending ? 'opacity-60' : ''}>
+							<div data-no-quick-bar className={msg.pending ? 'opacity-60' : ''}>
 								<BigEmoji text={msg.text} classification={emojiClass} />
 							</div>
 						) : (
@@ -485,12 +501,14 @@ export const MessageItem = memo(
 								)}
 							</div>
 						)}
+						<div data-no-quick-bar className="contents">
 						{msg.type === 'text' && msg.preview && !isEditing && (
 							<LinkPreviewCard channelId={channel.id} blob={msg.preview} text={msg.text} />
 						)}
 						{msg.type === 'text' && !msg.preview && !isEditing && !msg.pending && msg.text && (
 							<FetchedLinkPreviewCard text={msg.text} />
 						)}
+						</div>
 						{msg.pending === 'failed' && (
 							<div className="flex items-center gap-1.5 text-[10px] text-destructive mt-0.5">
 								<IconAlertCircle size={10} />
@@ -498,9 +516,11 @@ export const MessageItem = memo(
 								<RetryButton onRetry={(msg as any)._retry} notBefore={msg.retry_not_before} />
 							</div>
 						)}
-						{joinCode && !isEditing && <JoinPreview inviteCode={joinCode} />}
+						{joinCode && !isEditing && <div data-no-quick-bar className="contents"><JoinPreview inviteCode={joinCode} /></div>}
 					</>
 				)}
+				{/* Cards, polls and media: a click inside them never opens the quick reaction bar. */}
+				<div data-no-quick-bar className="contents">
 				{msg.type === 'invite' && <InviteMessage text={msg.text} />}
 			{msg.type === 'sticker' && <StickerMessage text={msg.text} />}
 				{msg.type === 'poll' && <PollMessage msg={msg} channel={channel} />}
@@ -536,6 +556,7 @@ export const MessageItem = memo(
 				{msg.type === 'video' && (
 					<VideoMessageBubble msg={msg} />
 				)}
+				</div>
 				{!msg.pending && msg.reactions && msg.reactions.length > 0 && (
 <div className={claim === 'bleed' ? 'px-3.5 pb-2.5 pt-1' : ''}><ReactionChips reactions={msg.reactions} names={channel.member_names} onToggle={react} tone={bubble && isOwn ? 'own' : 'default'} trailing={metaInReactions ? <span className={`flex items-center gap-1 ${metaTone}`}>{renderMeta('bubble')}</span> : undefined} /></div>
 )}
@@ -569,8 +590,19 @@ export const MessageItem = memo(
 					if (canAct) openMenuFromKeyboard(e);
 				}}
 				{...swipeHandlers}
-				onClick={() => {
-					if (selecting) toggleSelect(channel.id, msg.id);
+				onPointerDown={(e) => {
+					press.current = readPress(e);
+					swipeHandlers.onPointerDown(e);
+				}}
+				onClick={(e) => {
+					if (selecting) {
+						toggleSelect(channel.id, msg.id);
+						return;
+					}
+					if (!quickBarAllowed || !opensQuickBar(e, press.current, bubble)) return;
+					// The row is focusable, so the press took focus from the composer: give it back.
+					press.current?.field?.focus({ preventScroll: true });
+					openQuickBar({ messageId: msg.id, x: e.clientX, y: e.clientY, row: e.currentTarget, feed: feedOf(e.currentTarget) });
 				}}
 				className={`group flex -mx-4 px-4 overflow-x-clip transition-colors relative select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 ${
 					// In selection mode the spacing between rows becomes padding, so neighbouring selected rows (grouped
@@ -606,56 +638,25 @@ export const MessageItem = memo(
 					className={`flex flex-1 min-w-0 relative z-10 ${bubble ? `items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'}` : ''}`}
 					data-swiping="false"
 				>
-					{/* Hover toolbar: the quick reactions are one click away, and "more" opens the same menu as a right-click. */}
+					{/* The one hover affordance: a quiet "more" button that opens the same menu as a right-click. */}
 					{canAct && !isMobile && (
-						<div
-							role="toolbar"
-							aria-label={t('chat.menu.quick_reactions')}
+						<button
+							type="button"
 							data-no-swipe
-							className="absolute end-1 -top-3 z-20 flex items-center gap-0.5 rounded-full border border-border/60 bg-background/95 p-1 opacity-0 shadow-md transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+							aria-haspopup="menu"
+							aria-label={t('chat.menu.more')}
+							title={t('chat.menu.more')}
+							onClick={(e) => {
+								e.stopPropagation();
+								const r = e.currentTarget.getBoundingClientRect();
+								e.currentTarget.dispatchEvent(
+									new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left, clientY: r.bottom + 4 }),
+								);
+							}}
+							className="absolute end-1 -top-2.5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border/60 bg-background/90 text-muted-foreground opacity-0 shadow-sm outline-none transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
 						>
-							{canReact &&
-								QUICK_REACTIONS.map((emoji) => {
-									const mine = myReaction(msg.reactions) === emoji;
-									return (
-										<button
-											key={emoji}
-											type="button"
-											data-no-swipe
-											aria-label={t('chat.menu.react_with', { emoji })}
-											title={t('chat.menu.react_with', { emoji })}
-											aria-current={mine ? 'true' : undefined}
-											data-mine={mine ? 'true' : undefined}
-											onClick={(e) => {
-												e.stopPropagation();
-												react(emoji);
-											}}
-											className={`flex h-7 w-7 items-center justify-center rounded-full p-0 transition-transform hover:scale-110 focus-visible:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-												mine ? 'bg-primary/20 ring-1 ring-primary/40' : 'hover:bg-accent'
-											}`}
-										>
-											<Emoji char={emoji} size={18} />
-										</button>
-									);
-								})}
-							<button
-								type="button"
-								data-no-swipe
-								aria-haspopup="menu"
-								aria-label={t('chat.menu.more')}
-								title={t('chat.menu.more')}
-								onClick={(e) => {
-									e.stopPropagation();
-									const r = e.currentTarget.getBoundingClientRect();
-									e.currentTarget.dispatchEvent(
-										new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left, clientY: r.bottom + 4 }),
-									);
-								}}
-								className="flex h-7 w-7 items-center justify-center rounded-full p-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-							>
-								<IconMore size={14} aria-hidden />
-							</button>
-						</div>
+							<IconMore size={14} aria-hidden />
+						</button>
 					)}
 
 				<ConfirmModal
@@ -711,7 +712,7 @@ export const MessageItem = memo(
 												</div>
 											)}
 											{msg.reply_to_id && (
-												<div className={claim === 'bleed' ? 'px-3.5 pb-1 pt-1.5' : ''}>
+												<div data-no-quick-bar className={claim === 'bleed' ? 'px-3.5 pb-1 pt-1.5' : ''}>
 													<div
 														className={`mb-1 flex min-w-0 select-none flex-col rounded-e-md border-s-[3px] bg-[color-mix(in_srgb,currentColor_8%,transparent)] px-2 py-0.5 text-[13px] leading-[18px] ${isOwn ? 'border-current' : 'border-link'}`}
 													>
@@ -827,6 +828,21 @@ export const MessageItem = memo(
 						</>
 					)}
 				</div>
+			{quickBar && (
+				<QuickReactionBar
+					bar={quickBar}
+					current={myReaction(msg.reactions)}
+					onPick={(emoji) => {
+						closeQuickBar();
+						react(emoji);
+					}}
+					onMore={() => {
+						closeQuickBar();
+						quickBar.row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: quickBar.x, clientY: quickBar.y }));
+					}}
+					onClose={closeQuickBar}
+				/>
+			)}
 			{picker && (
 				<ReactionMorePicker
 					point={picker}
