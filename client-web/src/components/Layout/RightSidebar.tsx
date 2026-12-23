@@ -28,8 +28,6 @@ interface Member {
 	/** Bot accounts get a BOT badge and are managed from the channel's Bots section, not kicked or promoted. */
 	isBot?: boolean;
 	isVerified?: boolean;
-	/** Account bio, when sent with the channel. */
-	bio?: string;
 	/** For a sub-bot: the username of the bot that created it. */
 	botParent?: string;
 	/** On another server: always a plain member, so no role can be given. */
@@ -87,7 +85,6 @@ export default function RightSidebar({
 			isVerified: activeChannel.member_verified?.[id] === true,
 			botParent: activeChannel.member_bot_parents?.[id],
 			isRemote: activeChannel.member_remote?.[id] === true,
-			bio: activeChannel.member_custom_msgs?.[id],
 		}));
 	}, [activeChannel]);
 
@@ -461,13 +458,13 @@ const MemberRow = memo(
 										{avatar}
 									</div>
 								</TooltipTrigger>
-								<UserHoverContent userId={member.id} username={member.username} bio={member.bio} />
+								<UserHoverContent userId={member.id} username={member.username} />
 							</Tooltip>
 						) : (
 							<div onClick={() => onViewProfile(member.id)} className={rowClass}>
 								<Tooltip>
 									<TooltipTrigger asChild>{avatar}</TooltipTrigger>
-									<UserHoverContent userId={member.id} username={member.username} bio={member.bio} />
+									<UserHoverContent userId={member.id} username={member.username} />
 								</Tooltip>
 								<div className="flex flex-col flex-1 min-w-0 justify-center">
 									<div className="flex items-center gap-1.5 min-w-0">

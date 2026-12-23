@@ -180,7 +180,7 @@ export const ChannelRow = memo(
 							)}
 						</div>
 						{!saved && !isGroup && (
-							<UserBioLine userId={otherMemberId} bio={ch.member_custom_msgs?.[otherMemberId]} />
+							<UserBioLine userId={otherMemberId} />
 						)}
 					</TooltipContent>
 				</Tooltip>

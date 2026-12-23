@@ -4,8 +4,8 @@ import { TooltipContent } from '@cove-suite/ui';
 import { useUserBio } from '@/domains/users/hooks/use-user-bio';
 
 /** Just the bio line of a hover card, for tooltips that render their own header. */
-export function UserBioLine({ userId, bio: knownBio }: { userId?: string; bio?: string }) {
-	const bio = useUserBio(userId, knownBio);
+export function UserBioLine({ userId }: { userId?: string }) {
+	const bio = useUserBio(userId);
 	if (!bio) return null;
 	return (
 		<div
@@ -21,8 +21,6 @@ export function UserBioLine({ userId, bio: knownBio }: { userId?: string; bio?: 
 interface UserHoverContentProps {
 	userId: string;
 	username: string;
-	/** Bio from the channel payload, if it was sent with the message/channel. */
-	bio?: string;
 	side?: 'top' | 'right' | 'bottom' | 'left';
 	sideOffset?: number;
 	children?: ReactNode;
@@ -32,7 +30,6 @@ interface UserHoverContentProps {
 export function UserHoverContent({
 	userId,
 	username,
-	bio,
 	side = 'left',
 	sideOffset = 8,
 	children,
@@ -40,7 +37,7 @@ export function UserHoverContent({
 	return (
 		<TooltipContent side={side} sideOffset={sideOffset} className="max-w-64">
 			<div className="break-words font-bold text-foreground">{username}</div>
-			<UserBioLine userId={userId} bio={bio} />
+			<UserBioLine userId={userId} />
 			{children}
 		</TooltipContent>
 	);

@@ -1252,7 +1252,6 @@ func (h *Handler) toChannelResponseWith(ch *models.Channel, userID string, uc *m
 	memberAvatars := make(map[string]string)
 	memberDomains := make(map[string]string)
 	memberStatuses := make(map[string]string)
-	memberCustomMsgs := make(map[string]string)
 	memberRoles := make(map[string]int)
 	memberSystem := make(map[string]bool)
 	memberBots := make(map[string]bool)
@@ -1310,9 +1309,6 @@ func (h *Handler) toChannelResponseWith(ch *models.Channel, userID string, uc *m
 				memberAvatars[m.UserID] = u.AvatarID
 				memberDomains[m.UserID] = u.ShownDomain()
 				memberStatuses[m.UserID] = u.Status
-				if u.CustomMsg != "" {
-					memberCustomMsgs[m.UserID] = u.CustomMsg
-				}
 			}
 		}
 	}
@@ -1344,7 +1340,6 @@ func (h *Handler) toChannelResponseWith(ch *models.Channel, userID string, uc *m
 		MemberAvatars:          memberAvatars,
 		MemberDomains:          memberDomains,
 		MemberStatuses:         memberStatuses,
-		MemberCustomMsgs:       memberCustomMsgs,
 		MemberRoles:            memberRoles,
 		MemberSystem:           memberSystem,
 		MemberBots:             memberBots,
