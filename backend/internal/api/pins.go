@@ -183,6 +183,12 @@ func (h *Handler) ListPins(w http.ResponseWriter, r *http.Request) {
 		if err := h.Store.AttachPolls(ch.ID, session.UserID, msgs); err != nil {
 			logger.Warnf("api: polls of pins of %s: %v", ch.ID, err)
 		}
+		if err := h.Store.AttachLive(ch.ID, msgs); err != nil {
+			logger.Warnf("api: live locations of pins of %s: %v", ch.ID, err)
+		}
+		if err := h.Store.AttachSOS(ch.ID, msgs); err != nil {
+			logger.Warnf("api: SOS of pins of %s: %v", ch.ID, err)
+		}
 	}
 	writeJSON(w, http.StatusOK, PinListResponse{Items: items})
 }

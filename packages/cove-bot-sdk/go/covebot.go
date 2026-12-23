@@ -25,8 +25,8 @@ import (
 // ABIVersion is the host API version this SDK speaks (the import module is named cove_v1).
 const ABIVersion = 1
 
-// Event is what the server delivers to the bot. Type is "message", "command", "member_join", "reaction" or
-// "schedule"; the fields that go with the type are set, the others are nil.
+// Event is what the server delivers to the bot. Type is "message", "message.location", "message.contact", "command", "member_join",
+// "reaction" or "schedule"; the fields that go with the type are set, the others are nil.
 type Event struct {
 	V         int       `json:"v"`
 	Type      string    `json:"type"`
@@ -34,6 +34,8 @@ type Event struct {
 	ChannelID string    `json:"channel_id"`
 	User      *User     `json:"user"`
 	Message   *Message  `json:"message"`
+	Location  *Location `json:"location"`
+	Contact   *Contact  `json:"contact"`
 	Command   *Command  `json:"command"`
 	Reaction  *Reaction `json:"reaction"`
 	Schedule  *Schedule `json:"schedule"`
@@ -58,6 +60,29 @@ type Message struct {
 	Text      string `json:"text"`
 	ReplyTo   string `json:"reply_to"`
 	Mentioned bool   `json:"mentioned"`
+}
+
+// Location is a place a person sent (Event.Type "message.location"), or a place the bot sends with [SendLocation].
+// Acc (metres) and Live are only set on received locations; a live location is delivered with its first position only.
+type Location struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Acc     float64 `json:"acc,omitempty"`
+	Name    string  `json:"name,omitempty"`
+	Address string  `json:"address,omitempty"`
+	Live    bool    `json:"live,omitempty"`
+}
+
+// Contact is a contact card a person sent (Event.Type "message.contact"): a Cove account. Self is true when the server
+// checked that the card is the sender's own account; trust only that flag. Phone and Email are set only on such a card
+// and only when the person ticked them before sharing.
+type Contact struct {
+	UserID   string `json:"user_id"`
+	Username string `json:"username"`
+	Domain   string `json:"domain"`
+	Self     bool   `json:"self"`
+	Phone    string `json:"phone,omitempty"`
+	Email    string `json:"email,omitempty"`
 }
 
 // Command is a slash command (or a typed !name) addressed to the bot.
@@ -170,29 +195,108 @@ func call(name string, req, result any) error {
 
 // ---- Chat ---------------------------------------------------------------------------------------------------------- //
 
-// SendMessage posts text in a channel the bot is in and returns the new message's id.
-func SendMessage(channelID, text string) (string, error) { return send(channelID, text, "") }
+// MessageOption changes how a message is sent or edited.
+type MessageOption func(*messageOptions)
+
+type messageOptions struct{ format string }
+
+// Plain shows the text exactly as typed. Without it, text is Markdown like a person's message: **bold**, *italic*,
+// `code`, fenced code blocks with a language (```go), $x^2$ and $$\frac{1}{n}$$ maths, and > quotes.
+func Plain() MessageOption { return func(o *messageOptions) { o.format = "plain" } }
+
+// Markdown is the default format; pass it to make that explicit.
+func Markdown() MessageOption { return func(o *messageOptions) { o.format = "markdown" } }
+
+func applyOptions(opts []MessageOption) messageOptions {
+	var o messageOptions
+	for _, f := range opts {
+		f(&o)
+	}
+	return o
+}
+
+// SendMessage posts text in a channel the bot is in and returns the new message's id. The text is Markdown unless
+// [Plain] is passed.
+func SendMessage(channelID, text string, opts ...MessageOption) (string, error) {
+	return send(channelID, text, "", opts)
+}
 
 // Reply posts text in the event's channel as a reply to the event's message (when it has one).
-func Reply(ev *Event, text string) (string, error) {
+func Reply(ev *Event, text string, opts ...MessageOption) (string, error) {
 	to := ""
 	if ev.Message != nil {
 		to = ev.Message.ID
 	}
-	return send(ev.ChannelID, text, to)
+	return send(ev.ChannelID, text, to, opts)
 }
 
-func send(channelID, text, replyTo string) (string, error) {
+func send(channelID, text, replyTo string, opts []MessageOption) (string, error) {
 	var out struct {
 		MessageID string `json:"message_id"`
 	}
-	err := call("send_message", map[string]string{"channel_id": channelID, "text": text, "reply_to": replyTo}, &out)
+	req := map[string]string{"channel_id": channelID, "text": text, "reply_to": replyTo}
+	if f := applyOptions(opts).format; f != "" {
+		req["format"] = f
+	}
+	err := call("send_message", req, &out)
 	return out.MessageID, err
 }
 
-// EditMessage changes the text of one of the bot's own messages.
-func EditMessage(channelID, messageID, text string) error {
-	return call("edit_message", map[string]string{"channel_id": channelID, "message_id": messageID, "text": text}, nil)
+// SendLocation posts a place (latitude -90..90, longitude -180..180, optional name and address) in a channel the bot is
+// in and returns the new message's id. It needs the send_message permission.
+func SendLocation(channelID string, loc Location) (string, error) {
+	return sendLocation(channelID, "", loc)
+}
+
+// ReplyLocation posts a place in the event's channel as a reply to the event's message (when it has one).
+func ReplyLocation(ev *Event, loc Location) (string, error) {
+	to := ""
+	if ev.Message != nil {
+		to = ev.Message.ID
+	}
+	return sendLocation(ev.ChannelID, to, loc)
+}
+
+func sendLocation(channelID, replyTo string, loc Location) (string, error) {
+	var out struct {
+		MessageID string `json:"message_id"`
+	}
+	req := map[string]any{"channel_id": channelID, "reply_to": replyTo, "lat": loc.Lat, "lng": loc.Lng, "name": loc.Name, "address": loc.Address}
+	err := call("send_location", req, &out)
+	return out.MessageID, err
+}
+
+// SendContact posts a contact card for the account userID in a channel the bot is in and returns the new message's id.
+// The card may be for the bot itself, for a member of that chat or for a user who has used the bot (else the call is
+// refused with permission_denied). It never carries a phone number or email. It needs the send_message permission.
+func SendContact(channelID, userID string) (string, error) {
+	return sendContact(channelID, "", userID)
+}
+
+// ReplyContact posts a contact card in the event's channel as a reply to the event's message (when it has one).
+func ReplyContact(ev *Event, userID string) (string, error) {
+	to := ""
+	if ev.Message != nil {
+		to = ev.Message.ID
+	}
+	return sendContact(ev.ChannelID, to, userID)
+}
+
+func sendContact(channelID, replyTo, userID string) (string, error) {
+	var out struct {
+		MessageID string `json:"message_id"`
+	}
+	err := call("send_contact", map[string]any{"channel_id": channelID, "reply_to": replyTo, "user_id": userID}, &out)
+	return out.MessageID, err
+}
+
+// EditMessage changes the text of one of the bot's own messages. The text is Markdown unless [Plain] is passed.
+func EditMessage(channelID, messageID, text string, opts ...MessageOption) error {
+	req := map[string]string{"channel_id": channelID, "message_id": messageID, "text": text}
+	if f := applyOptions(opts).format; f != "" {
+		req["format"] = f
+	}
+	return call("edit_message", req, nil)
 }
 
 // DeleteMessage removes one of the bot's own messages.

@@ -1,4 +1,4 @@
-import { IconArrowUpRight, IconLoader } from '@cove-suite/icons';
+import { IconArrowUpRight, IconContact, IconLoader } from '@cove-suite/icons';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
@@ -9,6 +9,8 @@ interface BotButtonGridProps {
 	rows: BotButton[][];
 	/** Called for callback buttons with the button's `custom_id`. */
 	onPress: (customId: string) => void;
+	/** Called for a button that asks for something (`request`); without it such buttons are disabled. */
+	onRequest?: (button: BotButton) => void;
 	/** The `custom_id` currently waiting for the bot, shown with a spinner. */
 	pendingId?: string | null;
 	/** Disables every callback button (offline, sending). */
@@ -22,7 +24,7 @@ interface BotButtonGridProps {
  * A grid of bot buttons in the glass style. Callback buttons call `onPress`; URL buttons are plain links that open
  * in a new tab (http and https only, `noopener noreferrer nofollow`).
  */
-export function BotButtonGrid({ rows, onPress, pendingId, disabled, variant = 'message', className }: BotButtonGridProps) {
+export function BotButtonGrid({ rows, onPress, onRequest, pendingId, disabled, variant = 'message', className }: BotButtonGridProps) {
 	const { t } = useTranslation();
 	// Telegram-style: every row fills the width evenly (buttons share it equally, labels truncate), 4px gaps.
 	const size = variant === 'menu' ? 'min-h-11 px-4 py-2 text-sm' : 'min-h-10 px-3 py-1.5 text-[13px]';
@@ -47,6 +49,27 @@ export function BotButtonGrid({ rows, onPress, pendingId, disabled, variant = 'm
 									<span className="truncate">{b.label}</span>
 									<IconArrowUpRight size={13} className="shrink-0 opacity-70 rtl:-scale-x-100" aria-hidden />
 								</a>
+							);
+						}
+						if (b.request) {
+							return (
+								<button
+									key={j}
+									type="button"
+									data-style={b.style ?? 'secondary'}
+									disabled={disabled || b.disabled || !onRequest}
+									onClick={() => onRequest?.(b)}
+									className={common}
+								>
+									{b.request === 'contact' ? (
+										<IconContact size={13} className="shrink-0 opacity-70" />
+									) : (
+										<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-70" aria-hidden>
+											<path d="M3.6 11.2 20.4 3.6l-7.6 16.8-1.8-7z" />
+										</svg>
+									)}
+									<span className="truncate">{b.label}</span>
+								</button>
 							);
 						}
 						const pending = pendingId != null && pendingId === b.custom_id;

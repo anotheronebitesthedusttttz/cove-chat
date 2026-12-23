@@ -153,10 +153,19 @@ func ValidateButtons(rows [][]models.Button, maxRows, maxCols int, urlAllowed bo
 				return nil, bad("a button label must be 1 to %d characters", MaxLabelRunes)
 			}
 			hasID, hasURL := b.CustomID != "", b.URL != ""
-			if hasID == hasURL {
+			if b.Request != "" {
+				if !models.ValidButtonRequest(b.Request) {
+					return nil, bad("a button request must be one of %s", strings.Join(models.ButtonRequests, ", "))
+				}
+				if hasID || hasURL {
+					return nil, bad("a request button cannot have a custom_id or a url")
+				}
+			} else if hasID == hasURL {
 				return nil, bad("a button needs exactly one of custom_id or url")
 			}
-			if hasURL {
+			if b.Request != "" {
+				// nothing else to check
+			} else if hasURL {
 				if !urlAllowed || !validSafeURL(b.URL) {
 					return nil, bad("a button url must be an http or https address")
 				}
@@ -180,6 +189,25 @@ func ValidateButtons(rows [][]models.Button, maxRows, maxCols int, urlAllowed bo
 		out = append(out, nr)
 	}
 	return out, nil
+}
+
+// Message formats a bot may ask for. Markdown is the default and renders like a person's message (bold, code blocks
+// with highlighting, maths); plain shows the text exactly as sent.
+const (
+	FormatMarkdown = "markdown"
+	FormatPlain    = "plain"
+)
+
+// NormalizeFormat validates a requested format. Empty means Markdown. It returns "" for Markdown (the stored
+// default) and FormatPlain for plain text.
+func NormalizeFormat(format string) (string, error) {
+	switch format {
+	case "", FormatMarkdown:
+		return "", nil
+	case FormatPlain:
+		return FormatPlain, nil
+	}
+	return "", bad("format must be %q or %q", FormatMarkdown, FormatPlain)
 }
 
 // ValidateMessage checks the content a bot wants to post. A message needs text or buttons.

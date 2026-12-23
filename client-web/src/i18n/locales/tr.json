@@ -47,6 +47,8 @@
 		"to": "Bitiş",
 		"attachments": "Ekleri dahil et",
 		"attachments_hint": "Fotoğrafları, dosyaları, sesli ve görüntülü iletileri sohbetin yanında bir ZIP arşivine ekler.",
+		"contact": "İletişim bilgilerimi ekle",
+		"contact_hint": "Ayarlar > Hesap > İletişim bilgileri bölümünde kayıtlı telefon ve e-postayı dosyaya ekler.",
 		"size_warning": "Ekler dışa aktarma başına {{size}} ile sınırlıdır. Fazlası kesilir: kalan dosyalar sohbette listelenir ama dahil edilmez.",
 		"start": "Dışa aktar",
 		"again": "Yeniden dışa aktar",
@@ -68,6 +70,9 @@
 			"range": "Aralık",
 			"from_start": "başlangıç",
 			"until_now": "şimdi",
+			"exported_by": "Dışa aktaran",
+			"phone": "Telefon",
+			"email": "E-posta",
 			"messages": "İletiler",
 			"edited": "düzenlendi",
 			"reply_to": "Yanıt",
@@ -213,6 +218,17 @@
 	"chat": {
 		"copied": "Kopyalandı",
 		"copy_code": "Kodu kopyala",
+		"show_all_lines": "{{count}} satırın tamamını göster",
+		"format_help": {
+			"title": "Biçimlendirme",
+			"bold": "kalın",
+			"italic": "eğik",
+			"code": "kod",
+			"code_block": "renkli kod bloğu",
+			"math_block": "ayrı satırda formül",
+			"quote": "alıntı",
+			"dollar_note": "Dolar işareti için <code>\\$</code> yazın. $5 gibi fiyatlar olduğu gibi kalır."
+		},
 		"message_placeholder": "Mesaj…",
 		"today": "Bugün",
 		"yesterday": "Dün",
@@ -637,6 +653,12 @@
 		"cached_voices": "Sesli notlar",
 		"cached_files": "Diğer dosyalar",
 		"cached_messages": "Önbelleğe alınan mesajlar",
+		"maps_title": "Haritalar",
+		"maps_used": "Bu cihazda {{size}} harita karosu saklanıyor",
+		"maps_offline": "Haritaları çevrimdışı sakla",
+		"maps_offline_hint": "Sizinle paylaşılan yerlerin ve SOS'lerin çevresindeki haritayı (her birinin yaklaşık {{km}} km çevresi) saklar, böylece bağlantı olmadan da görünür. Aşağıdaki alanı kullanır.",
+		"maps_offline_unavailable": "Bu sunucu çevrimdışı alanları açmadı. Açtığınız haritalar yine de bir süre saklanır.",
+		"maps_limit": "Harita depolama sınırı",
 		"clear": "Temizle",
 		"notifications_desktop": "Masaüstü bildirimlerini etkinleştir",
 		"notifications_desktop_desc": "Sekme etkin değilken yeni mesajlar için tarayıcı uyarıları alın.",
@@ -662,7 +684,8 @@
 		"chat_bg_memphis": "Memphis",
 		"chat_bg_city": "Şehir",
 		"chat_bg_studio": "Stüdyo",
-		"chat_bg_science": "Bilim"
+		"chat_bg_science": "Bilim",
+		"safety": "Güvenlik"
 	},
 	"image_editor": {
 		"title": "Fotoğrafı düzenle",
@@ -1188,7 +1211,10 @@
 				"retention": "Mesaj saklama",
 				"federation": "Federasyon",
 				"whisper": "Whisper",
-				"marketplace": "Pazar yeri"
+				"marketplace": "Pazar yeri",
+				"maps": "Haritalar",
+				"safety": "Güvenlik (SOS)",
+				"location": "IP konumu"
 			},
 			"keys": {
 				"server": {
@@ -1274,9 +1300,38 @@
 					"url": "Pazar yeri katalog adresi",
 					"require_signature": "İmzalı katalog zorunlu olsun",
 					"public_key": "Katalog genel anahtarı (base64)"
+				},
+				"maps": {
+					"enabled": "Haritalar ve konum paylaşımı",
+					"tile_url": "Harita karosu adresi",
+					"attribution": "Kaynak notu",
+					"search_enabled": "Yer arama",
+					"search_url": "Yer arama adresi",
+					"cache_mb": "Karo önbellek boyutu (MB)",
+					"cache_days": "Karoları sakla (gün)",
+					"area_cache": "Çevrimdışı harita alanları",
+					"area_radius_km": "Çevrimdışı alan yarıçapı (km)",
+					"area_max_zoom": "Alanın en derin yakınlaştırması"
+				},
+				"sessions": {
+					"geoip": "IP konum veritabanı"
+				},
+				"safety": {
+					"sos_enabled": "SOS ve acil durum kişileri",
+					"help_channel_id": "Yardım kanalı (kimlik)"
 				}
 			},
-			"admins_only": "Yalnızca yöneticiler ve sahip"
+			"admins_only": "Yalnızca yöneticiler ve sahip",
+			"hint_maps_enabled": "İnsanların yer ve canlı konum göndermesini ve haritada görmesini sağlar. Kapatırsanız gönderilmiş konumlar koordinat olarak okunur kalır.",
+			"hint_maps_tile_url": "Sunucunun harita karolarını aldığı adres; {z}, {x} ve {y} ile. İnsanlar bu adrese bağlanmaz; sunucu bağlanır ve karoları önbelleğe alır. Sağlayıcının buna izin verdiğinden emin olun.",
+			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez.",
+			"hint_maps_area_cache": "Sunucu, insanların paylaştığı yerlerin ve SOS'lerin çevresinde harita önbelleğini yavaşça (saniyede 2 karo) ve yukarıdaki önbellek boyutu içinde ısıtır. Yalnızca kendi karo sunucunuz için: herkese açık OpenStreetMap sunucusu buna izin vermez.",
+			"hint_maps_area_radius_km": "Paylaşılan yerin çevresinde alanın ne kadar uzağa uzandığı, 1 ile 10 arası.",
+			"hint_maps_area_max_zoom": "Alan için saklanan en ayrıntılı harita düzeyi, 10 ile 19 arası.",
+			"area_cache_needs_host": "Kendi karo sunucunuz gerekir: herkese açık OpenStreetMap sunucusu toplu indirmeye izin vermez.",
+			"hint_sessions_geoip": "Her cihazın yanında ve giriş bildirimlerinde gösterilen yer için kullanılır. Kapalı, ülke (yaklaşık 4 MB indirme) veya şehir (yaklaşık 60 MB indirme, diskte yaklaşık 130 MB). Sunucu ücretsiz DB-IP Lite dosyasını veri klasörüne indirir ve her ay yeniler; adres sorgusu sunucudan dışarı çıkmaz. IP konumu DB-IP tarafından (db-ip.com, CC BY 4.0). config.toml içinde geoip_db_path ayarlıysa yok sayılır.",
+			"hint_safety_sos_enabled": "İnsanların acil durum kişisi eklemesine ve SOS göndermesine izin verir. SOS hiçbir zaman acil durum hizmetlerini aramaz. Kapatmak herkes için gizler.",
+			"hint_safety_help_channel_id": "İsteğe bağlı. Her SOS'un ayrıca gönderildiği kanalın kimliği, örneğin kampüs güvenlik ekibi. Üyeler SOS'u normal bir mesaj gibi görür; sessizdeyken çalmaz."
 		},
 		"team": {
 			"description": "Ekip bu paneli açabilir. Moderatörler şikayetler, davetler ve günlük moderasyonla ilgilenir. Yöneticiler ayrıca bot kurabilir ve bot ayarlarını değiştirebilir. Yalnızca sahip yönetici ekleyebilir, yedek alabilir veya sunucuyu silebilir.",
@@ -1664,6 +1719,7 @@
 			"disabled_description": "Bir yönetici bunları Ayarlar sekmesinden açabilir.",
 			"empty_title": "Henüz yüklenen bot yok",
 			"empty_description": "Kendi botunuzu eklemek için bir .covebot dosyası yükleyin.",
+			"empty_description_view": "Henüz kimse bot yüklemedi. Botları yöneticiler ve sunucu sahibi ekleyebilir.",
 			"upload_title": "Bot yükle",
 			"update_title": "Bu botu güncelle",
 			"upload_description": "Bir .covebot dosyası seçin. Siz inceleyene kadar hiçbir şey kurulmaz.",
@@ -1797,7 +1853,8 @@
 			"day": "{{n}} g önce"
 		},
 		"keysTitle": "Anahtarlar cihazlarınızda",
-		"keysHint": "Mesajlar bu cihazda şifrelenir. Onları orada da okumak için başka bir cihaz ekleyin."
+		"keysHint": "Mesajlar bu cihazda şifrelenir. Onları orada da okumak için başka bir cihaz ekleyin.",
+		"locationCredit": "IP konumu:"
 	},
 	"systemChat": {
 		"readOnly": "Bu otomatik bir hesaptır. Yanıtlar iletilmez."
@@ -2134,7 +2191,22 @@
 		"draft_invalid": "Taslak geçerli değil.",
 		"draft_limit_reached": "Zaten 200 sohbette taslağınız var. Birkaçını gönderin veya silin.",
 		"drafts_failed": "Taslak kaydedilemedi.",
-		"bot_listing_server_only": "Yalnızca sunucu yöneticisinin kurduğu botlar listelenebilir veya listeden çıkarılabilir."
+		"bot_listing_server_only": "Yalnızca sunucu yöneticisinin kurduğu botlar listelenebilir veya listeden çıkarılabilir.",
+		"location_invalid": "Bu konum geçerli değil.",
+		"maps_disabled": "Bu sunucuda haritalar kapalı.",
+		"map_tile_invalid": "Bu harita karosu yok.",
+		"maps_unavailable": "Harita hizmetine şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.",
+		"map_query_invalid": "Aramak için bir yer veya adres yazın (en fazla 200 karakter).",
+		"map_place_not_found": "Orada bir yer bulunamadı.",
+		"contact_invalid": "Bu kişi geçerli değil.",
+		"contact_details_invalid": "Bu telefon numarası veya e-posta geçerli değil.",
+		"contact_not_allowed": "Bir bot yalnızca kendi kartını, bu sohbetin bir üyesini veya botu kullanmış birini gönderebilir.",
+		"sos_disabled": "SOS bu sunucuda kapalı.",
+		"sos_invalid": "SOS notu veya acil durum numarası geçerli değil.",
+		"sos_contact_limit": "En fazla 5 acil durum kişisi ekleyebilirsiniz.",
+		"sos_ended": "Bu SOS zaten sona erdi.",
+		"sos_max_duration": "Bir SOS en fazla 8 saat sürebilir.",
+		"sos_contact_invalid": "Bu kişi acil durum kişisi olamaz."
 	},
 	"drafts": {
 		"prefix": "Taslak:"
@@ -3082,5 +3154,25 @@
 			"s900": "15 dk",
 			"s3600": "1 sa"
 		}
+	},
+	"location": {
+		"attach": "Konum",
+		"label": "Konum",
+		"live_label": "Canlı konum",
+		"errors": {
+			"invalid": "Bu konum gönderilemedi.",
+			"federated": "Konumlar başka bir sunucuyla paylaşılan sohbetlere gönderilemez.",
+			"failed": "Konum gönderilemedi."
+		}
+	},
+	"contacts": {
+		"attach": "Kişi",
+		"label": "Kişi",
+		"deleted": "Silinmiş hesap"
+	},
+	"sos": {
+		"label": "SOS",
+		"menu": "SOS",
+		"request_label": "Acil durum kişisi isteği"
 	}
 }

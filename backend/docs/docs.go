@@ -3329,7 +3329,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paged list of public, enabled bots that channel admins can install, optionally filtered by ` + "`" + `q` + "`" + `\n(substring of the name or description).\n**Access:** Authenticated.",
+                "description": "Paged list of the enabled bots every member can find (public ones and ones an admin listed), plus the caller's own, optionally filtered by ` + "`" + `q` + "`" + `\n(substring of the name or description).\n**Access:** Authenticated.",
                 "produces": [
                     "application/json"
                 ],
@@ -3886,7 +3886,7 @@ const docTemplate = `{
                         "BotAuth": []
                     }
                 ],
-                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons. With buttons the message type is\n` + "`" + `bot` + "`" + `. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the ` + "`" + `messages.send` + "`" + ` scope in the channel.",
+                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:\n` + "`" + `location: {lat, lng, name?, address?}` + "`" + ` or a contact card ` + "`" + `contact: {user_id}` + "`" + ` (exactly one of text, location and\ncontact; no buttons with them). A card may be for the bot itself, a member of the chat or a user who has used the bot\n(403 ` + "`" + `contact_not_allowed` + "`" + ` otherwise) and never carries a phone number or email. The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, ` + "`" + `$x^2$` + "`" + ` and ` + "`" + `$$...$$` + "`" + ` maths, quotes); send\n` + "`" + `format: \"plain\"` + "`" + ` to show it exactly as typed. With buttons or plain format the message type is\n` + "`" + `bot` + "`" + `. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the ` + "`" + `messages.send` + "`" + ` scope in the channel.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6871,7 +6871,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paged (` + "`" + `{items, next_cursor}` + "`" + `), **newest first**: the first page is the latest messages and\n` + "`" + `next_cursor` + "`" + ` points at the next older page (it encodes the position of the oldest message returned).\n` + "`" + `next_cursor` + "`" + ` is empty when the start of the conversation was reached. A malformed ` + "`" + `cursor` + "`" + ` or an\nout-of-range ` + "`" + `limit` + "`" + ` is rejected with 400 ` + "`" + `validation_failed` + "`" + `.\nEach message that has emoji reactions carries ` + "`" + `reactions` + "`" + `: ` + "`" + `[{emoji, count, me, user_ids}]` + "`" + ` (emoji in the order\nfirst used, ` + "`" + `me` + "`" + ` for the caller, ` + "`" + `user_ids` + "`" + ` the first 10 reactors; ` + "`" + `count` + "`" + ` is complete). Reactions are added and\nremoved over the WebSocket (` + "`" + `reaction_add` + "`" + ` / ` + "`" + `reaction_remove` + "`" + `, announced as ` + "`" + `reaction_update` + "`" + `).\nA ` + "`" + `poll` + "`" + ` message carries its plaintext settings as ` + "`" + `poll` + "`" + ` (` + "`" + `{options, multiple, anonymous, closes_at}` + "`" + `) and its\ntally as ` + "`" + `poll_state` + "`" + `: ` + "`" + `{counts, total_voters, closed, my_votes, voters}` + "`" + `; ` + "`" + `voters` + "`" + ` (per option, the first 100\nuser ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.\n**Access:** Channel Member.",
+                "description": "Paged (` + "`" + `{items, next_cursor}` + "`" + `), **newest first**: the first page is the latest messages and\n` + "`" + `next_cursor` + "`" + ` points at the next older page (it encodes the position of the oldest message returned).\n` + "`" + `next_cursor` + "`" + ` is empty when the start of the conversation was reached. A malformed ` + "`" + `cursor` + "`" + ` or an\nout-of-range ` + "`" + `limit` + "`" + ` is rejected with 400 ` + "`" + `validation_failed` + "`" + `.\nEach message that has emoji reactions carries ` + "`" + `reactions` + "`" + `: ` + "`" + `[{emoji, count, me, user_ids}]` + "`" + ` (emoji in the order\nfirst used, ` + "`" + `me` + "`" + ` for the caller, ` + "`" + `user_ids` + "`" + ` the first 10 reactors; ` + "`" + `count` + "`" + ` is complete). Reactions are added and\nremoved over the WebSocket (` + "`" + `reaction_add` + "`" + ` / ` + "`" + `reaction_remove` + "`" + `, announced as ` + "`" + `reaction_update` + "`" + `).\nA ` + "`" + `poll` + "`" + ` message carries its plaintext settings as ` + "`" + `poll` + "`" + ` (` + "`" + `{options, multiple, anonymous, closes_at}` + "`" + `) and its\ntally as ` + "`" + `poll_state` + "`" + `: ` + "`" + `{counts, total_voters, closed, my_votes, voters}` + "`" + `; ` + "`" + `voters` + "`" + ` (per option, the first 100\nuser ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.\nA ` + "`" + `location` + "`" + ` message that is shared live carries ` + "`" + `live_state` + "`" + `: ` + "`" + `{lat, lng, acc, updated_at, until, ended}` + "`" + `, the last\nposition the sender reported. ` + "`" + `ended` + "`" + ` is true once the sender stopped sharing or ` + "`" + `until` + "`" + ` passed. Positions arrive\nas ` + "`" + `location_live` + "`" + ` events (docs/api-standard.md).\n**Access:** Channel Member.",
                 "produces": [
                     "application/json"
                 ],
@@ -8451,6 +8451,291 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/maps/area": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only does something when the admin turned on ` + "`" + `[maps] area_cache` + "`" + ` (the ` + "`" + `maps_area_cache` + "`" + ` flag of ` + "`" + `GET /api/version` + "`" + `): the\nserver then slowly (about 2 tiles per second) warms its own tile cache around the position, from zoom 10 up to\n` + "`" + `area_max_zoom` + "`" + ` within ` + "`" + `area_radius_km` + "`" + `, so the area still shows when the tile host is out of reach. The answer is always\n204: the work happens in the background, and with the setting off nothing happens. 404 ` + "`" + `maps_disabled` + "`" + ` when maps are\noff. Rate limited per account. The position is never logged.\n**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Ask the server to keep the map around a shared place",
+                "parameters": [
+                    {
+                        "description": "Position",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.MapAreaRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/maps/reverse": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns ` + "`" + `{name, address}` + "`" + ` for the position (reverse geocoding at the configured search host). Cached for a day, with the\nposition rounded to about 10 metres. 404 ` + "`" + `maps_disabled` + "`" + ` when maps or search are off, 404 ` + "`" + `not_found` + "`" + ` when nothing is\nthere. Shares the search rate limit. The position is never logged.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Name the place at a position",
+                "parameters": [
+                    {
+                        "type": "number",
+                        "description": "Latitude",
+                        "name": "lat",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "number",
+                        "description": "Longitude",
+                        "name": "lng",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.MapReverseResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/maps/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Looks the text up at the search host the admin configured (` + "`" + `[maps] search_url` + "`" + `, Nominatim by default) and returns at\nmost 8 places ` + "`" + `[{name, address, lat, lng}]` + "`" + `. ` + "`" + `lat` + "`" + ` and ` + "`" + `lng` + "`" + `, when given, rank nearer places higher. Cached for a day.\n404 ` + "`" + `maps_disabled` + "`" + ` when maps or search are off. Rate limited per account (1 per second). The text is never logged.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Search for a place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "What to look for (at most 200 characters)",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "number",
+                        "description": "Map centre latitude",
+                        "name": "lat",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "Map centre longitude",
+                        "name": "lng",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_api.MapPlace"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/maps/tiles/{z}/{x}/{y}.png": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (` + "`" + `[maps] tile_url` + "`" + `) and\ncached on this server, so devices never contact the tile host. The response is ` + "`" + `Cache-Control: private,\nmax-age=\u003ccache_days * 86400\u003e` + "`" + `. 404 ` + "`" + `maps_disabled` + "`" + ` when maps are off, 400 for a tile out of range, 502 when the tile host fails\nand nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.\n**Access:** Authenticated.",
+                "produces": [
+                    "image/png"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Get a map tile",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Zoom (0-19)",
+                        "name": "z",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Tile column",
+                        "name": "x",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Tile row",
+                        "name": "y",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/me": {
             "get": {
                 "security": [
@@ -8481,6 +8766,116 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/contact-details": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The phone number and email the caller saved for their own contact card. They are private: only their\nowner can read them. They never appear in a profile, a user listing, a search, an admin list, a bot or\nanother server; they travel only on a ` + "`" + `contact` + "`" + ` message the owner sends of their own card.\n**Access:** Authenticated (self only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Get my private contact details",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ContactDetailsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the caller's phone number (5 to 20 characters of digits, spaces, ` + "`" + `+` + "`" + `, ` + "`" + `-` + "`" + `, ` + "`" + `(` + "`" + ` and ` + "`" + `)` + "`" + `; stored\nas digits with an optional leading ` + "`" + `+` + "`" + `) and email (at most 254 characters). An empty field removes it.\nInvalid values are 400 ` + "`" + `contact_details_invalid` + "`" + `.\n**Access:** Authenticated (self only). Bots cannot have contact details.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Save my private contact details",
+                "parameters": [
+                    {
+                        "description": "Phone and email",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ContactDetailsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ContactDetailsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -10145,6 +10540,1011 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/safety/contacts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The people the caller asked to be their emergency contacts, oldest first, each ` + "`" + `waiting` + "`" + ` (not accepted\nyet; they never get an SOS) or ` + "`" + `accepted` + "`" + `. At most 5.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "List my emergency contacts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetyContactsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/contacts/{user_id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Records a request (status ` + "`" + `waiting` + "`" + `), tells the person with the ` + "`" + `safety_contact` + "`" + ` event and posts a request\nline in your direct chat with them (an ` + "`" + `sos` + "`" + ` message of kind ` + "`" + `contact_request` + "`" + `) when direct messages between\nyou are allowed. Asking someone who is already asked or accepted changes nothing (200). At most 5 people:\nthe 6th is 409 ` + "`" + `sos_contact_limit` + "`" + `. Only people of this server: yourself, bots, the system account, deleted\nand remote accounts are 400 ` + "`" + `validation_failed` + "`" + `; someone who blocked you (or whom you blocked) is 403 ` + "`" + `forbidden` + "`" + `.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Ask someone to be my emergency contact",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetyContactItem"
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetyContactItem"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes the person off the caller's list (waiting or accepted) and tells both sides with ` + "`" + `safety_contact` + "`" + `\n(status ` + "`" + `removed` + "`" + `). Idempotent: 204 also when the person was not on the list.\n**Access:** Authenticated.",
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Remove an emergency contact",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/requests": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, at most 200. ` + "`" + `user_id` + "`" + ` is the person who asked; status ` + "`" + `waiting` + "`" + ` needs an answer, ` + "`" + `accepted` + "`" + `\nmeans the caller is that person's emergency contact now.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "List who asked me to be their emergency contact",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetyContactsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/requests/{user_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Works on a waiting request and on an accepted one; the person is told with ` + "`" + `safety_contact` + "`" + ` (status\n` + "`" + `stopped` + "`" + `). Idempotent: 204 also when there was none.\n**Access:** Authenticated.",
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Stop being someone's emergency contact",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID of the person who asked",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/requests/{user_id}/accept": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "From now on the caller gets this person's SOS alerts, and they ring through a muted chat. Accepting twice\nis fine (200). 404 when there is no such request. Both sides get ` + "`" + `safety_contact` + "`" + ` (status ` + "`" + `accepted` + "`" + `) and the\nrequest line in the DM turns accepted.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Accept an emergency contact request",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID of the person who asked",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetyContactItem"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/requests/{user_id}/decline": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes the request; the person is told with ` + "`" + `safety_contact` + "`" + ` (status ` + "`" + `declined` + "`" + `) and the request line\ncloses. Idempotent: 204 also when there was none.\n**Access:** Authenticated.",
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Decline an emergency contact request",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID of the person who asked",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/settings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The local emergency number (free text, at most 16 characters; shown on the SOS screen and used by the\nAndroid call button) and whether the saved phone number goes to emergency contacts with an SOS. Private to\nthe caller. 404 ` + "`" + `sos_disabled` + "`" + ` while the admin has SOS switched off (` + "`" + `[safety] sos_enabled` + "`" + `).\n**Access:** Authenticated (self only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Get my safety settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetySettingsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces both settings. A number over 16 characters (or with control characters) is 400 ` + "`" + `sos_invalid` + "`" + `.\nSharing the phone sends the number saved in ` + "`" + `/api/me/contact-details` + "`" + ` to emergency contacts only, inside\nthe SOS message in their direct chat with the caller; nothing is sent when no phone is saved.\n**Access:** Authenticated (self only).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Save my safety settings",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetySettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SafetySettingsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Asks the caller's accepted emergency contacts (and the help channel, when the admin set ` + "`" + `[safety]\nhelp_channel_id` + "`" + `) for help. It never calls emergency services. The server posts an ` + "`" + `sos` + "`" + ` message in the\ncaller's direct chat with each accepted contact (never with people still ` + "`" + `waiting` + "`" + `) and in the help channel,\nkeeps the SOS as a side record (status ` + "`" + `active` + "`" + `, last position, who is on the way, ends after 1 hour) and\nannounces every change as ` + "`" + `sos_update` + "`" + `. The message body is ` + "`" + `{v:1, note?, started_at, phone?}` + "`" + ` (` + "`" + `phone` + "`" + ` only in\na contact's direct chat when the caller shares their saved phone). The first message of an SOS carries\n` + "`" + `urgent: true` + "`" + ` in the push sent to accepted contacts, which goes through a muted chat; help channel members get\na normal push. One SOS per person: while one runs, a second start returns it (200) instead of creating\nanother (201). A note over 200 characters is 400 ` + "`" + `sos_invalid` + "`" + `. 404 ` + "`" + `sos_disabled` + "`" + ` when the admin switched SOS\noff. Notes and positions are never logged.\n**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Send an SOS",
+                "parameters": [
+                    {
+                        "description": "Optional note",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSStartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos/active": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The SOS the caller has running, so a client can show the active bar again after a reload or on another\ndevice. ` + "`" + `sos_state` + "`" + ` is null when none runs.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Get my running SOS",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Ends the SOS with status ` + "`" + `cancelled` + "`" + `. Idempotent.\n**Access:** Authenticated (the person who sent the SOS).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Sent by mistake",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SOS ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos/{id}/extend": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds 1 hour, up to 8 hours in all since the SOS started (the last extension is cut to fit). One that already\nruns that long is 409 ` + "`" + `sos_max_duration` + "`" + `; one that is not active, 409 ` + "`" + `sos_ended` + "`" + `.\n**Access:** Authenticated (the person who sent the SOS).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Add an hour to the SOS",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SOS ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos/{id}/on-my-way": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A receiver says they are coming; they are added to ` + "`" + `on_my_way` + "`" + ` (idempotent) and everyone sees it in\n` + "`" + `sos_update` + "`" + `. Allowed for members of a chat the SOS was posted in (an accepted emergency contact, or a\nmember of the help channel); anyone else gets 404, the owner 403, an SOS that is not active 409 ` + "`" + `sos_ended` + "`" + `.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "On my way",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SOS ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos/{id}/position": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The owner's new position (the same throttle as live location: at most one update is accepted every 5\nseconds, the rest are dropped without an error and answered with ` + "`" + `accepted: false` + "`" + `). Accepted updates are\nannounced as ` + "`" + `sos_update` + "`" + `. Never logged. 409 ` + "`" + `sos_ended` + "`" + ` once the SOS is not active, 403 for anyone but the owner.\n**Access:** Authenticated (the person who sent the SOS).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "Report the SOS position",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SOS ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Position",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSPositionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/safety/sos/{id}/safe": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Ends the SOS with status ` + "`" + `safe` + "`" + `; the cards of the people who got it turn calm. Idempotent (an SOS that\nalready ended answers 200 with its state).\n**Access:** Authenticated (the person who sent the SOS).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "safety"
+                ],
+                "summary": "I'm safe",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "SOS ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SOSResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/server-info": {
             "get": {
                 "description": "Tells clients whether sign-up is open, invite-only or closed, so the register screen can show the right form.\n**Access:** Public.",
@@ -11056,6 +12456,53 @@ const docTemplate = `{
                 }
             }
         },
+        "cove_backend_internal_bots.ContactDTO": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "self": {
+                    "type": "boolean"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "cove_backend_internal_bots.LocationDTO": {
+            "type": "object",
+            "properties": {
+                "acc": {
+                    "type": "number"
+                },
+                "address": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "live": {
+                    "description": "Live is true when the person shares their position live; the bot gets the first position only.",
+                    "type": "boolean"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "cove_backend_internal_bots.MessageDTO": {
             "type": "object",
             "properties": {
@@ -11074,6 +12521,14 @@ const docTemplate = `{
                 "channel_id": {
                     "type": "string"
                 },
+                "contact": {
+                    "description": "Contact is the card of a ` + "`" + `contact` + "`" + ` message.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_bots.ContactDTO"
+                        }
+                    ]
+                },
                 "content": {
                     "type": "string"
                 },
@@ -11082,6 +12537,14 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "location": {
+                    "description": "Location is the place of a ` + "`" + `location` + "`" + ` message (never a live share's moving position).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_bots.LocationDTO"
+                        }
+                    ]
                 },
                 "mentioned": {
                     "description": "Mentioned is true when the message mentions the receiving bot by @username or replies to one of its messages.",
@@ -11378,6 +12841,10 @@ const docTemplate = `{
                 "label": {
                     "type": "string"
                 },
+                "request": {
+                    "description": "Request, when set, makes the button ask the person for something instead of calling the bot: pressing it opens\na consent dialog and, on confirm, sends a normal visible message into the chat (see ButtonRequests). Such a\nbutton has a label and nothing else: no custom_id and no url.",
+                    "type": "string"
+                },
                 "style": {
                     "type": "string"
                 },
@@ -11424,6 +12891,29 @@ const docTemplate = `{
                 }
             }
         },
+        "cove_backend_internal_models.LiveState": {
+            "type": "object",
+            "properties": {
+                "acc": {
+                    "type": "number"
+                },
+                "ended": {
+                    "type": "boolean"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "until": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
         "cove_backend_internal_models.Message": {
             "type": "object",
             "properties": {
@@ -11453,6 +12943,14 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "live_state": {
+                    "description": "LiveState is the current position of a live location message, filled in only when messages are listed (the\nposition lives under its own key, see internal/db/location.go).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_models.LiveState"
+                        }
+                    ]
                 },
                 "mention_everyone": {
                     "type": "boolean"
@@ -11502,6 +13000,10 @@ const docTemplate = `{
                 "reply_to_id": {
                     "type": "string"
                 },
+                "self": {
+                    "description": "Self is set by the server on a ` + "`" + `contact` + "`" + ` message whose card is the sender's own account. Clients and bots\ntrust only this flag, never the body.",
+                    "type": "boolean"
+                },
                 "sender_id": {
                     "type": "string"
                 },
@@ -11514,6 +13016,14 @@ const docTemplate = `{
                     "items": {
                         "type": "integer"
                     }
+                },
+                "sos_state": {
+                    "description": "SOSState is the live state of an ` + "`" + `sos` + "`" + ` message, filled in when messages are listed and on the message event\n(see internal/db/safety.go).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_models.SOSState"
+                        }
+                    ]
                 },
                 "type": {
                     "description": "\"text\" | \"file\" | \"voice\" | \"video\" | \"invite\"",
@@ -11535,6 +13045,9 @@ const docTemplate = `{
                 "invite",
                 "sticker",
                 "poll",
+                "location",
+                "contact",
+                "sos",
                 "bot"
             ],
             "x-enum-varnames": [
@@ -11545,6 +13058,9 @@ const docTemplate = `{
                 "MessageTypeInvite",
                 "MessageTypeSticker",
                 "MessageTypePoll",
+                "MessageTypeLocation",
+                "MessageTypeContact",
+                "MessageTypeSOS",
                 "MessageTypeBot"
             ]
         },
@@ -11650,6 +13166,50 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "cove_backend_internal_models.SOSState": {
+            "type": "object",
+            "properties": {
+                "acc": {
+                    "type": "number"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "on_my_way": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
                     "type": "string"
                 }
             }
@@ -12036,6 +13596,14 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.BotContactRequest": {
+            "type": "object",
+            "properties": {
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.BotDMRequest": {
             "type": "object",
             "properties": {
@@ -12048,6 +13616,23 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "channel_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.BotLocationRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -12105,6 +13690,30 @@ const docTemplate = `{
                             "$ref": "#/definitions/cove_backend_internal_models.Button"
                         }
                     }
+                },
+                "contact": {
+                    "description": "Contact sends a contact card (a Cove account) instead of text. The card never carries a phone number or email.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotContactRequest"
+                        }
+                    ]
+                },
+                "format": {
+                    "description": "Format is \"markdown\" (default) or \"plain\". Plain text is shown exactly as sent, without formatting.",
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "plain"
+                    ]
+                },
+                "location": {
+                    "description": "Location sends a place instead of text (exactly one of text, location and contact; no buttons or format with it).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotLocationRequest"
+                        }
+                    ]
                 },
                 "reply_to_id": {
                     "type": "string"
@@ -13176,6 +14785,36 @@ const docTemplate = `{
                         "open"
                     ]
                 },
+                "maps.area_cache": {
+                    "type": "boolean"
+                },
+                "maps.area_max_zoom": {
+                    "type": "integer"
+                },
+                "maps.area_radius_km": {
+                    "type": "integer"
+                },
+                "maps.attribution": {
+                    "type": "string"
+                },
+                "maps.cache_days": {
+                    "type": "integer"
+                },
+                "maps.cache_mb": {
+                    "type": "integer"
+                },
+                "maps.enabled": {
+                    "type": "boolean"
+                },
+                "maps.search_enabled": {
+                    "type": "boolean"
+                },
+                "maps.search_url": {
+                    "type": "string"
+                },
+                "maps.tile_url": {
+                    "type": "string"
+                },
                 "marketplace.enabled": {
                     "type": "boolean"
                 },
@@ -13217,6 +14856,12 @@ const docTemplate = `{
                 "retention.messages_days": {
                     "type": "integer"
                 },
+                "safety.help_channel_id": {
+                    "type": "string"
+                },
+                "safety.sos_enabled": {
+                    "type": "boolean"
+                },
                 "security.token_expire_hours": {
                     "type": "integer"
                 },
@@ -13243,6 +14888,14 @@ const docTemplate = `{
                 },
                 "server.trust_proxy_headers": {
                     "type": "boolean"
+                },
+                "sessions.geoip": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "country",
+                        "city"
+                    ]
                 },
                 "update.github_fallback": {
                     "type": "boolean"
@@ -13318,6 +14971,32 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {}
+            }
+        },
+        "internal_api.ContactDetailsRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "ali@example.com"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+90 555 123 45 67"
+                }
+            }
+        },
+        "internal_api.ContactDetailsResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "ali@example.com"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+905551234567"
+                }
             }
         },
         "internal_api.CreateBotRequest": {
@@ -13869,6 +15548,14 @@ const docTemplate = `{
                         }
                     }
                 },
+                "format": {
+                    "description": "Format is \"markdown\" (default) or \"plain\".",
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "plain"
+                    ]
+                },
                 "text": {
                     "type": "string"
                 },
@@ -14185,6 +15872,47 @@ const docTemplate = `{
                 "username": {
                     "type": "string",
                     "example": "alice"
+                }
+            }
+        },
+        "internal_api.MapAreaRequest": {
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number",
+                    "example": 41.0256
+                },
+                "lng": {
+                    "type": "number",
+                    "example": 28.9744
+                }
+            }
+        },
+        "internal_api.MapPlace": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.MapReverseResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -15088,6 +16816,134 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.SOSMessageRef": {
+            "type": "object",
+            "properties": {
+                "channel_id": {
+                    "type": "string"
+                },
+                "message_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.SOSPositionRequest": {
+            "type": "object",
+            "properties": {
+                "acc": {
+                    "description": "Acc is the accuracy radius in metres (0 when unknown).",
+                    "type": "number",
+                    "example": 12.5
+                },
+                "lat": {
+                    "type": "number",
+                    "example": 41.0082
+                },
+                "lng": {
+                    "type": "number",
+                    "example": 28.9784
+                }
+            }
+        },
+        "internal_api.SOSResponse": {
+            "type": "object",
+            "properties": {
+                "accepted": {
+                    "description": "Accepted is set on a position update: false when it came within 5 seconds of the last one and was dropped.",
+                    "type": "boolean"
+                },
+                "messages": {
+                    "description": "Messages are the messages the SOS was posted as (start only): one in the direct chat with each accepted\nemergency contact, and one in the help channel when the admin set one. Empty when there was nobody to tell.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.SOSMessageRef"
+                    }
+                },
+                "sos_state": {
+                    "description": "SOSState is the SOS now (null from GET /api/safety/sos/active when none runs).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_models.SOSState"
+                        }
+                    ]
+                }
+            }
+        },
+        "internal_api.SOSStartRequest": {
+            "type": "object",
+            "properties": {
+                "note": {
+                    "description": "Note is a short message for the people who get the SOS (at most 200 characters).",
+                    "type": "string",
+                    "example": "Lost near the north gate"
+                }
+            }
+        },
+        "internal_api.SafetyContactItem": {
+            "type": "object",
+            "properties": {
+                "avatar_id": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "domain": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "waiting",
+                        "accepted"
+                    ],
+                    "example": "waiting"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.SafetyContactsResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.SafetyContactItem"
+                    }
+                }
+            }
+        },
+        "internal_api.SafetySettingsRequest": {
+            "type": "object",
+            "properties": {
+                "emergency_number": {
+                    "description": "EmergencyNumber is the local emergency number (free text, at most 16 characters), shown on the SOS screen.",
+                    "type": "string",
+                    "example": "112"
+                },
+                "share_phone": {
+                    "description": "SharePhone sends the saved phone number (Settings \u003e Account \u003e Contact details) to emergency contacts with an SOS.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.SafetySettingsResponse": {
+            "type": "object",
+            "properties": {
+                "emergency_number": {
+                    "type": "string",
+                    "example": "112"
+                },
+                "share_phone": {
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.ScheduleMessageRequest": {
             "type": "object",
             "properties": {
@@ -15349,6 +17205,11 @@ const docTemplate = `{
                 },
                 "last_active_at": {
                     "type": "string"
+                },
+                "location_credit": {
+                    "description": "LocationCredit names the data source that must be credited next to locations (\"DB-IP\" while the built-in\ndatabase is in use; empty otherwise). Clients show \"IP location by \u003cname\u003e\" with a link to https://db-ip.com.",
+                    "type": "string",
+                    "example": "DB-IP"
                 },
                 "platform": {
                     "type": "string",
@@ -16010,6 +17871,30 @@ const docTemplate = `{
                         "whisper",
                         "webrtc_sfu"
                     ]
+                },
+                "maps_area_cache": {
+                    "description": "MapsAreaCache is true while the server warms its tile cache around shared places (` + "`" + `[maps] area_cache` + "`" + `); clients then\nreport the places they see (` + "`" + `POST /api/maps/area` + "`" + `) and keep the surrounding radius and zoom range for offline.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "maps_area_max_zoom": {
+                    "type": "integer",
+                    "example": 16
+                },
+                "maps_area_radius_km": {
+                    "description": "MapsAreaRadiusKM and MapsAreaMaxZoom describe the warmed area, so a client keeping maps offline uses the same bounds.",
+                    "type": "integer",
+                    "example": 2
+                },
+                "maps_attribution": {
+                    "description": "MapsAttribution is the credit line clients draw on every map; present only while the ` + "`" + `maps` + "`" + ` capability is.",
+                    "type": "string",
+                    "example": "© OpenStreetMap"
+                },
+                "maps_cache_days": {
+                    "description": "MapsCacheDays is how long a tile stays valid, in days; clients refresh their own tile cache on the same schedule.",
+                    "type": "integer",
+                    "example": 7
                 },
                 "min_client_version": {
                     "description": "MinClientVersion is the oldest client semver the admin supports; empty when none is set.",

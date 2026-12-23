@@ -24,6 +24,12 @@ type SettingsInit struct {
 	Bots config.BotsConfig
 	// Marketplace is the live Bot Marketplace configuration (zero value means the defaults).
 	Marketplace config.MarketplaceConfig
+	// Maps is the live maps proxy configuration (zero value means the defaults).
+	Maps config.MapsConfig
+	// Safety is the live SOS configuration (zero value means the defaults: SOS on, no help channel).
+	Safety config.SafetyConfig
+	// SafetySet says Safety was given; without it the defaults apply.
+	SafetySet bool
 	// WhisperDisabled switches Whisper off (the zero value keeps it on, so older callers are unaffected).
 	WhisperDisabled bool
 }
@@ -45,7 +51,71 @@ func NewSettings(init SettingsInit) *Settings {
 	default:
 		init.RegistrationMode = config.RegistrationOpen
 	}
+	if init.Maps.TileURL == "" {
+		init.Maps = config.DefaultMaps()
+	}
+	if !init.SafetySet {
+		init.Safety = config.DefaultSafety()
+	}
 	return &Settings{init: init}
+}
+
+// Maps returns the live maps proxy configuration.
+func (s *Settings) Maps() config.MapsConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.init.Maps
+}
+
+// SetMaps replaces the maps configuration and reports whether anything clients read changed (on or off, the credit
+// line, the offline-area settings or the cache lifetime). An invalid configuration is ignored.
+func (s *Settings) SetMaps(m config.MapsConfig) (toggled bool) {
+	if config.ValidateMaps(m) != nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.init.Maps
+	toggled = old.Enabled != m.Enabled || old.Attribution != m.Attribution || old.CacheDays != m.CacheDays ||
+		old.AreaCache != m.AreaCache || old.AreaRadiusKM != m.AreaRadiusKM || old.AreaMaxZoom != m.AreaMaxZoom
+	s.init.Maps = m
+	return toggled
+}
+
+// maps is the maps configuration the handlers use; a Handler built without live settings gets the defaults.
+func (h *Handler) maps() config.MapsConfig {
+	if h.Settings == nil {
+		return config.DefaultMaps()
+	}
+	return h.Settings.Maps()
+}
+
+// Safety returns the live SOS configuration.
+func (s *Settings) Safety() config.SafetyConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.init.Safety
+}
+
+// SetSafety replaces the SOS configuration and reports whether SOS was turned on or off by the change. An invalid
+// configuration is ignored.
+func (s *Settings) SetSafety(c config.SafetyConfig) (toggled bool) {
+	if config.ValidateSafety(c) != nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	toggled = s.init.Safety.SOSEnabled != c.SOSEnabled
+	s.init.Safety = c
+	return toggled
+}
+
+// safety is the SOS configuration the handlers use; a Handler built without live settings gets the defaults.
+func (h *Handler) safety() config.SafetyConfig {
+	if h.Settings == nil {
+		return config.DefaultSafety()
+	}
+	return h.Settings.Safety()
 }
 
 // RegistrationMode returns "open", "invite_only" or "closed".

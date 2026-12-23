@@ -160,6 +160,26 @@ type BotMessageRequest struct {
 	Text      string            `json:"text,omitempty"`
 	Buttons   [][]models.Button `json:"buttons,omitempty"`
 	ReplyToID string            `json:"reply_to_id,omitempty"`
+	// Format is "markdown" (default) or "plain". Plain text is shown exactly as sent, without formatting.
+	Format string `json:"format,omitempty" enums:"markdown,plain"`
+	// Location sends a place instead of text (exactly one of text, location and contact; no buttons or format with it).
+	Location *BotLocationRequest `json:"location,omitempty"`
+	// Contact sends a contact card (a Cove account) instead of text. The card never carries a phone number or email.
+	Contact *BotContactRequest `json:"contact,omitempty"`
+}
+
+// BotContactRequest is the card a bot sends: the account may be the bot itself, a member of the chat or a user who has
+// used the bot.
+type BotContactRequest struct {
+	UserID string `json:"user_id"`
+}
+
+// BotLocationRequest is a place a bot sends: a latitude and longitude with an optional name and address.
+type BotLocationRequest struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Name    string  `json:"name,omitempty"`
+	Address string  `json:"address,omitempty"`
 }
 
 // BotMessagePageResponse is a page of channel history for a bot, newest first, with plaintext.
@@ -246,6 +266,8 @@ type InteractionCallbackRequest struct {
 	Type    string            `json:"type" enums:"message,update_message,ack"`
 	Text    string            `json:"text,omitempty"`
 	Buttons [][]models.Button `json:"buttons,omitempty"`
+	// Format is "markdown" (default) or "plain".
+	Format string `json:"format,omitempty" enums:"markdown,plain"`
 }
 
 // BotMessageResponse is a message a bot sent or edited.
@@ -266,7 +288,7 @@ type BotDMResponse struct {
 }
 
 // botBodyJSON is the plaintext of a rich message.
-func botBodyJSON(text string, buttons [][]models.Button) []byte {
-	b, _ := json.Marshal(models.BotMessageBody{V: 1, Text: text, Buttons: buttons})
+func botBodyJSON(text string, buttons [][]models.Button, format string) []byte {
+	b, _ := json.Marshal(models.BotMessageBody{V: 1, Text: text, Buttons: buttons, Format: format})
 	return b
 }

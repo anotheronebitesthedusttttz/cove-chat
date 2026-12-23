@@ -74,6 +74,9 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Captcha.Enabled }},
 	{Key: "captcha.difficulty", Group: "security", Type: "enum", Options: []string{"low", "medium", "high"},
 		get: func(c *Config) any { return c.Captcha.Difficulty }},
+	// Applied live. The setting is the choice of file; the admin panel shows the download sizes.
+	{Key: "sessions.geoip", Group: "location", Type: "enum", Options: []string{GeoIPOff, GeoIPCountry, GeoIPCity},
+		get: func(c *Config) any { return c.Sessions.GeoIP }},
 	{Key: "update.manifest_url", Group: "updates", Type: "string", OwnerOnly: true, RestartRequired: true,
 		get: func(c *Config) any { return c.Update.ManifestURL }},
 	{Key: "update.github_fallback", Group: "updates", Type: "bool", OwnerOnly: true, RestartRequired: true,
@@ -94,6 +97,31 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Packs.MaxUserStorageMB }},
 	{Key: "whisper.enabled", Group: "whisper", Type: "bool",
 		get: func(c *Config) any { return c.Whisper.Enabled }},
+	{Key: "maps.enabled", Group: "maps", Type: "bool",
+		get: func(c *Config) any { return c.Maps.Enabled }},
+	// The upstream addresses are what this server contacts on behalf of everyone, so only the owner sets them.
+	{Key: "maps.tile_url", Group: "maps", Type: "string", OwnerOnly: true,
+		get: func(c *Config) any { return c.Maps.TileURL }},
+	{Key: "maps.attribution", Group: "maps", Type: "string",
+		get: func(c *Config) any { return c.Maps.Attribution }},
+	{Key: "maps.search_enabled", Group: "maps", Type: "bool",
+		get: func(c *Config) any { return c.Maps.SearchEnabled }},
+	{Key: "maps.search_url", Group: "maps", Type: "string", OwnerOnly: true,
+		get: func(c *Config) any { return c.Maps.SearchURL }},
+	{Key: "maps.cache_mb", Group: "maps", Type: "int", Min: 1, Max: 100000,
+		get: func(c *Config) any { return c.Maps.CacheMB }},
+	{Key: "maps.cache_days", Group: "maps", Type: "int", Min: 1, Max: 3650,
+		get: func(c *Config) any { return c.Maps.CacheDays }},
+	{Key: "maps.area_cache", Group: "maps", Type: "bool",
+		get: func(c *Config) any { return c.Maps.AreaCache }},
+	{Key: "maps.area_radius_km", Group: "maps", Type: "int", Min: 1, Max: MapsAreaMaxRadiusKM,
+		get: func(c *Config) any { return c.Maps.AreaRadiusKM }},
+	{Key: "maps.area_max_zoom", Group: "maps", Type: "int", Min: MapsAreaMinZoom, Max: MapsAreaMaxZoom,
+		get: func(c *Config) any { return c.Maps.AreaMaxZoom }},
+	{Key: "safety.sos_enabled", Group: "safety", Type: "bool",
+		get: func(c *Config) any { return c.Safety.SOSEnabled }},
+	{Key: "safety.help_channel_id", Group: "safety", Type: "string",
+		get: func(c *Config) any { return c.Safety.HelpChannelID }},
 	{Key: "bots.enabled", Group: "bots", Type: "bool",
 		get: func(c *Config) any { return c.Bots.Enabled }},
 	{Key: "bots.creation", Group: "bots", Type: "enum", Options: []string{BotCreationAdmins, BotCreationUsers, BotCreationDisabled},
@@ -292,6 +320,21 @@ func coerce(s Setting, v any) (any, error) {
 			return nil, fmt.Errorf("must be text")
 		}
 		if len(str) > 512 {
+			return nil, fmt.Errorf("is too long")
+		}
+		if s.Key == "maps.tile_url" || s.Key == "maps.search_url" {
+			// A bad address would make the whole file fail validation on the next read.
+			probe := DefaultMaps()
+			if s.Key == "maps.tile_url" {
+				probe.TileURL = str
+			} else {
+				probe.SearchURL = str
+			}
+			if err := ValidateMaps(probe); err != nil {
+				return nil, fmt.Errorf("must be an http or https address (the tile address needs {z}, {x} and {y})")
+			}
+		}
+		if s.Key == "safety.help_channel_id" && len(str) > MaxHelpChannelIDLen {
 			return nil, fmt.Errorf("is too long")
 		}
 		if s.Key == "marketplace.url" {

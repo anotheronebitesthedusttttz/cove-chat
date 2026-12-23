@@ -167,8 +167,12 @@ class ApiClient(private val prefs: PreferencesManager) {
         throw ApiException(msg, status.value, code, body?.details)
     }
 
-    suspend fun getVersion(): Result<ServerVersion> = runCatching {
+    suspend fun getVersion(): Result<ServerVersion> = runCatching<ServerVersion> {
         client.get(url("/api/version")).ok().body()
+    }.onSuccess { v ->
+        // The map credit line travels with the version; screens that draw maps read it from ServerFeatures.
+        runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsAttribution(v.mapsAttribution) }
+        runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsArea(v.mapsAreaCache, v.mapsAreaRadiusKm, v.mapsAreaMaxZoom) }
     }
 
     /** Logs in and stores the Bearer token (mobile/desktop auth path, no cookies). */
@@ -559,6 +563,82 @@ class ApiClient(private val prefs: PreferencesManager) {
         client.get(url(path)) { bearer() }.ok().body<ByteArray>()
     }
 
+    /** A map tile and the seconds the server says it stays valid (`Cache-Control: max-age`, the server's cache_days). */
+    class TileBytes(val bytes: ByteArray, val maxAgeSec: Int)
+
+    private companion object { const val DEFAULT_TILE_MAX_AGE_SEC = 7 * 86400 }
+
+    suspend fun getTile(path: String): Result<TileBytes> = runCatching {
+        val res = client.get(url(path)) { bearer() }.ok()
+        val maxAge = Regex("max-age=(\\d+)").find(res.headers["Cache-Control"].orEmpty())?.groupValues?.get(1)?.toIntOrNull() ?: DEFAULT_TILE_MAX_AGE_SEC
+        TileBytes(res.body<ByteArray>(), maxAge)
+    }
+
+    /** Tells the server about a place or SOS this phone saw, so it can keep the surroundings cached (only when it allows it). */
+    suspend fun noteMapArea(lat: Double, lng: Double): Result<Unit> = runCatching {
+        client.post(url("/api/maps/area")) { bearer(); contentType(ContentType.Application.Json); setBody("""{"lat":$lat,"lng":$lng}""") }.ok(); Unit
+    }
+
+    // ── Safety: emergency contacts and SOS (docs/api-standard.md, "SOS") ────────────────────────────────────────────
+
+    suspend fun getSafetyContacts(): Result<List<com.cove.chat.sos.SosContact>> = runCatching {
+        client.get(url("/api/safety/contacts")) { bearer() }.ok().body<com.cove.chat.sos.SosContacts>().items
+    }
+
+    /** Asks [userId] to be my emergency contact (201 new, 200 existing); they must agree first. */
+    suspend fun addSafetyContact(userId: String): Result<com.cove.chat.sos.SosContact> = runCatching {
+        client.put(url("/api/safety/contacts/${userId.encodeURLPath()}")) { bearer() }.ok().body()
+    }
+
+    suspend fun removeSafetyContact(userId: String): Result<Unit> = runCatching {
+        client.delete(url("/api/safety/contacts/${userId.encodeURLPath()}")) { bearer() }.ok(); Unit
+    }
+
+    /** People who asked me to be their emergency contact (waiting, or accepted by me). */
+    suspend fun getSafetyRequests(): Result<List<com.cove.chat.sos.SosContact>> = runCatching {
+        client.get(url("/api/safety/requests")) { bearer() }.ok().body<com.cove.chat.sos.SosContacts>().items
+    }
+
+    suspend fun answerSafetyRequest(userId: String, accept: Boolean): Result<Unit> = runCatching {
+        client.post(url("/api/safety/requests/${userId.encodeURLPath()}/${if (accept) "accept" else "decline"}")) { bearer() }.ok(); Unit
+    }
+
+    /** Stops being [userId]'s emergency contact. */
+    suspend fun leaveSafetyRequest(userId: String): Result<Unit> = runCatching {
+        client.delete(url("/api/safety/requests/${userId.encodeURLPath()}")) { bearer() }.ok(); Unit
+    }
+
+    suspend fun getSafetySettings(): Result<com.cove.chat.sos.SosSettings> = runCatching {
+        client.get(url("/api/safety/settings")) { bearer() }.ok().body()
+    }
+
+    suspend fun saveSafetySettings(settings: com.cove.chat.sos.SosSettings): Result<com.cove.chat.sos.SosSettings> = runCatching {
+        client.put(url("/api/safety/settings")) { contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.sos.SosSettingsRequest(settings.emergencyNumber, settings.sharePhone)) }.ok().body()
+    }
+
+    /** Starts my SOS (or answers the one already on). Never logs or caches the note. */
+    suspend fun startSos(note: String): Result<com.cove.chat.sos.SosEnvelope> = runCatching {
+        client.post(url("/api/safety/sos")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(com.cove.chat.sos.SosStartRequest(note.takeIf { it.isNotBlank() }))
+        }.ok().body()
+    }
+
+    suspend fun getActiveSos(): Result<com.cove.chat.sos.SosState?> = runCatching {
+        client.get(url("/api/safety/sos/active")) { bearer() }.ok().body<com.cove.chat.sos.SosEnvelope>().sosState
+    }
+
+    suspend fun sendSosPosition(id: String, lat: Double, lng: Double, acc: Double?): Result<com.cove.chat.sos.SosEnvelope> = runCatching {
+        client.post(url("/api/safety/sos/${id.encodeURLPath()}/position")) {
+            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.sos.SosPosition(lat, lng, acc))
+        }.ok().body()
+    }
+
+    /** [action] is `extend`, `safe`, `cancel` (mine) or `on-my-way` (a receiver). */
+    suspend fun sosAction(id: String, action: String): Result<com.cove.chat.sos.SosState?> = runCatching {
+        client.post(url("/api/safety/sos/${id.encodeURLPath()}/$action")) { bearer() }.ok().body<com.cove.chat.sos.SosEnvelope>().sosState
+    }
+
     // ── Bots (docs/bots-api.md) ─────────────────────────────────────────────────────────────────────────────────────
 
     /** My bots plus what the caller may do (`can_create`); server admins may ask for every bot with [all]. */
@@ -584,6 +664,27 @@ class ApiClient(private val prefs: PreferencesManager) {
     /** Finds an account on this server by exact username; 404 for anything the caller may not see. */
     suspend fun userLookup(username: String): Result<UserSummary> = runCatching {
         client.get(url("/api/users/lookup")) { bearer(); parameter("username", username) }.ok().body()
+    }
+
+    /** One account by id (a contact card reads it live); 404 when it was deleted or may not be seen by the caller. */
+    suspend fun getUserById(id: String): Result<UserSummary> = runCatching {
+        client.get(url("/api/users/${id.encodeURLPath()}")) { bearer() }.ok().body()
+    }
+
+    /** My private phone and email (`GET /api/me/contact-details`); only I can read them. */
+    suspend fun getContactDetails(): Result<com.cove.chat.contacts.ContactDetails> = runCatching {
+        client.get(url("/api/me/contact-details")) { bearer() }.ok().body()
+    }
+
+    /** Saves my phone and email; an empty value removes it. Answers with what the server stored (normalised). */
+    suspend fun saveContactDetails(phone: String, email: String): Result<com.cove.chat.contacts.ContactDetails> = runCatching {
+        client.put(url("/api/me/contact-details")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(kotlinx.serialization.json.buildJsonObject {
+                put("phone", kotlinx.serialization.json.JsonPrimitive(phone))
+                put("email", kotlinx.serialization.json.JsonPrimitive(email))
+            })
+        }.ok().body()
     }
 
     /** Server admin or owner: lists or unlists a server bot. */
@@ -618,6 +719,18 @@ class ApiClient(private val prefs: PreferencesManager) {
 
     suspend fun uninstallBot(channelId: String, botId: String): Result<Unit> = runCatching {
         client.delete(url("/api/channels/$channelId/bots/${botId.encodeURLPath()}")) { bearer() }.ok(); Unit
+    }
+
+    // ── Maps (docs/api-standard.md, "Location messages") ────────────────────────────────────────────────────────────
+
+    /** Places matching [q], biased to the map centre; the server rounds the bias before it goes upstream. */
+    suspend fun searchPlaces(q: String, lat: Double, lng: Double): Result<List<com.cove.chat.location.MapPlace>> = runCatching {
+        client.get(url("/api/maps/search")) { bearer(); parameter("q", q); parameter("lat", lat); parameter("lng", lng) }.ok().body()
+    }
+
+    /** Names the place at a position. */
+    suspend fun reversePlace(lat: Double, lng: Double): Result<com.cove.chat.location.MapPlace> = runCatching {
+        client.get(url("/api/maps/reverse")) { bearer(); parameter("lat", lat); parameter("lng", lng) }.ok().body()
     }
 
     /** Slash commands usable in the channel (autocomplete). */

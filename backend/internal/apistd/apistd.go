@@ -54,6 +54,29 @@ const (
 	CodeImageInvalid = "image_invalid"
 	// CodeStickerInvalid means a sticker message points at a pack, sticker or file that does not match.
 	CodeStickerInvalid = "sticker_invalid"
+	// CodeLocationInvalid means a location message body is malformed or out of range (coordinates, accuracy, text
+	// length, live end time).
+	CodeLocationInvalid = "location_invalid"
+	// CodeContactInvalid means a contact message body is malformed, names an account that does not exist or does
+	// not match it, or carries a phone number or email that is not the sender's own saved value.
+	CodeContactInvalid = "contact_invalid"
+	// CodeContactDetailsInvalid means a phone number or email address in the private contact details is not valid.
+	CodeContactDetailsInvalid = "contact_details_invalid"
+	// CodeContactNotAllowed means a bot may not send a card for that account.
+	CodeContactNotAllowed = "contact_not_allowed"
+	// CodeSOSDisabled means the admin switched SOS and emergency contacts off.
+	CodeSOSDisabled = "sos_disabled"
+	// CodeSOSInvalid means an SOS request is malformed (a note over 200 characters, a position out of range), or a client
+	// tried to send an `sos` message itself: only the server writes them.
+	CodeSOSInvalid = "sos_invalid"
+	// CodeSOSContactLimit means the person already asked the most emergency contacts allowed (5).
+	CodeSOSContactLimit = "sos_contact_limit"
+	// CodeSOSEnded means the SOS is not active any more (safe, cancelled or timed out).
+	CodeSOSEnded = "sos_ended"
+	// CodeSOSMaxDuration means the SOS already runs for the longest time allowed (8 hours).
+	CodeSOSMaxDuration = "sos_max_duration"
+	// CodeMapsDisabled means the admin switched the maps proxy off.
+	CodeMapsDisabled = "maps_disabled"
 	// CodeBotsDisabled means the admin switched the Bot API off (or, for creation, to a policy that excludes the caller).
 	CodeBotsDisabled = "bots_disabled"
 	// CodeBotLimitReached means the owner already has the most bots the admin allows.
@@ -118,6 +141,17 @@ const (
 	// CapBots means the Bot API exists: bot accounts, slash commands, interactive messages and the bot gateway
 	// (docs/bots-api.md). Clients hide bot UI without it.
 	CapBots = "bots"
+	// CapLocation means the `location` message type (a place, the current position or a live position) is supported.
+	CapLocation = "location"
+	// CapContacts means the `contact` message type (a Cove account as a card) and the private contact details
+	// (/api/me/contact-details) are supported.
+	CapContacts = "contacts"
+	// CapSOS means SOS and emergency contacts are on (`sos` message type, /api/safety/*). Absent while the admin has
+	// switched them off ([safety] sos_enabled).
+	CapSOS = "sos"
+	// CapMaps means the maps proxy is on (/api/maps/*): clients can draw maps and search places. Without it a location
+	// message is shown as coordinates and an "Open in maps" link.
+	CapMaps = "maps"
 	// CapFederation means federation is switched on: users can write to "name@domain" addresses.
 	CapFederation = "federation"
 	// CapBotUploads means server admins can upload bot packages (.covebot) in the admin panel (bots.uploads.enabled).
@@ -159,7 +193,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {
@@ -273,6 +307,13 @@ type ServerInfo struct {
 	APIVersion       int      `json:"api_version" example:"1"`
 	MinClientVersion string   `json:"min_client_version" example:"0.9.0"`
 	Capabilities     []string `json:"capabilities"`
+	// The maps fields are present only while the `maps` capability is; the hello event carries them so a changed credit
+	// line or offline-area setting reaches open apps without a version fetch.
+	MapsAttribution  string `json:"maps_attribution,omitempty"`
+	MapsAreaCache    bool   `json:"maps_area_cache,omitempty"`
+	MapsAreaRadiusKM int    `json:"maps_area_radius_km,omitempty"`
+	MapsAreaMaxZoom  int    `json:"maps_area_max_zoom,omitempty"`
+	MapsCacheDays    int    `json:"maps_cache_days,omitempty"`
 }
 
 // Envelope is the JSON body of every non-2xx response (docs/api-standard.md section 4).

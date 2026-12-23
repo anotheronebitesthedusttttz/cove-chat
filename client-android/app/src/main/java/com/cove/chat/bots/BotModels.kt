@@ -16,11 +16,14 @@ data class BotButton(
     val style: String = "secondary",
     @SerialName("custom_id") val customId: String? = null,
     val url: String? = null,
-    val disabled: Boolean = false
+    val disabled: Boolean = false,
+    /** A button that asks for something instead of calling the bot: `location` opens a consent dialog and sends a visible location message. */
+    val request: String? = null
 )
 
 /** The decrypted JSON body of a `bot` message. */
-data class BotMessageBody(val text: String, val buttons: List<List<BotButton>>)
+/** [plain] is true when the bot asked for its text to be shown exactly as sent (`format: "plain"`); the default is Markdown. */
+data class BotMessageBody(val text: String, val buttons: List<List<BotButton>>, val plain: Boolean = false)
 
 @Serializable
 data class CommandChoice(val name: String, val value: String)

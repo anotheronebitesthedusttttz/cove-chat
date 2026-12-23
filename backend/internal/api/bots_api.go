@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -36,15 +37,20 @@ func (f *botFail) write(w http.ResponseWriter) { writeErrorCode(w, f.status, f.c
 const botMessagePerChannelRPS = 5
 
 // sealBotMessage validates the content and returns the message type and the plaintext to encrypt.
-func sealBotMessage(text string, buttons [][]models.Button) (models.MessageType, []byte, [][]models.Button, *botFail) {
+func sealBotMessage(text string, buttons [][]models.Button, format string) (models.MessageType, []byte, [][]models.Button, *botFail) {
 	rows, err := bots.ValidateMessage(text, buttons)
 	if err != nil {
 		return "", nil, nil, &botFail{http.StatusBadRequest, apistd.CodeValidationFailed, bots.Reason(err)}
 	}
-	if len(rows) == 0 {
+	format, err = bots.NormalizeFormat(format)
+	if err != nil {
+		return "", nil, nil, &botFail{http.StatusBadRequest, apistd.CodeValidationFailed, bots.Reason(err)}
+	}
+	// Plain text must reach clients as plain text, so it is stored as a `bot` body that carries the format.
+	if len(rows) == 0 && format == "" {
 		return models.MessageTypeText, []byte(text), nil, nil
 	}
-	body := botBodyJSON(text, rows)
+	body := botBodyJSON(text, rows, format)
 	if len(body) > bots.MaxRichBodyBytes {
 		return "", nil, nil, &botFail{http.StatusRequestEntityTooLarge, apistd.CodePayloadTooLarge, "message is too large"}
 	}
@@ -74,11 +80,41 @@ func (h *Handler) canBotSpeakIn(ch *models.Channel, bot *models.User) *botFail {
 
 // sendBotMessage encrypts and stores a message from the bot, broadcasts it to the channel's members and tells the
 // other bots. Callers have already checked access and scope.
-func (h *Handler) sendBotMessage(ch *models.Channel, bot *models.User, text string, buttons [][]models.Button, replyTo string) (*models.Message, *botFail) {
-	typ, plain, _, fail := sealBotMessage(text, buttons)
+func (h *Handler) sendBotMessage(ch *models.Channel, bot *models.User, text string, buttons [][]models.Button, replyTo, format string) (*models.Message, *botFail) {
+	typ, plain, _, fail := sealBotMessage(text, buttons, format)
 	if fail != nil {
 		return nil, fail
 	}
+	return h.postBotBody(ch, bot, typ, plain, replyTo)
+}
+
+// sealBotLocation validates a place a bot wants to send and returns the plaintext body to encrypt.
+func sealBotLocation(l *BotLocationRequest) ([]byte, *botFail) {
+	lat, lng := l.Lat, l.Lng
+	plain, _ := json.Marshal(store.LocationBody{V: 1, Lat: &lat, Lng: &lng, Name: l.Name, Address: l.Address})
+	if _, err := store.ParseLocationBody(plain, time.Now().UTC()); err != nil {
+		return nil, &botFail{http.StatusBadRequest, apistd.CodeLocationInvalid, "a location needs a latitude from -90 to 90, a longitude from -180 to 180, a name up to 200 and an address up to 300 characters"}
+	}
+	return plain, nil
+}
+
+// sealBotContact builds the body of a card a bot sends for the account userID (never with phone or email).
+func (h *Handler) sealBotContact(ch *models.Channel, bot *models.User, c *BotContactRequest) ([]byte, *botFail) {
+	plain, err := h.Store.BotContactBody(bot.ID, ch.ID, c.UserID)
+	switch {
+	case errors.Is(err, store.ErrContactInvalid):
+		return nil, &botFail{http.StatusBadRequest, apistd.CodeContactInvalid, "that account does not exist"}
+	case errors.Is(err, store.ErrContactNotAllowed):
+		return nil, &botFail{http.StatusForbidden, apistd.CodeContactNotAllowed, "a bot can send a card for itself, for a member of this chat or for someone who has used the bot"}
+	case err != nil:
+		return nil, &botFail{http.StatusInternalServerError, apistd.CodeInternal, "apiErrors.message_send_failed"}
+	}
+	return plain, nil
+}
+
+// postBotBody stores and announces a message whose plaintext body is already validated: it applies the DM rules, checks
+// the reply target, encrypts with the channel key, saves, broadcasts and tells the other bots.
+func (h *Handler) postBotBody(ch *models.Channel, bot *models.User, typ models.MessageType, plain []byte, replyTo string) (*models.Message, *botFail) {
 	if fail := h.canBotSpeakIn(ch, bot); fail != nil {
 		return nil, fail
 	}
@@ -96,6 +132,10 @@ func (h *Handler) sendBotMessage(ch *models.Channel, bot *models.User, text stri
 		ID: store.NewMessageID(), ChannelID: ch.ID, SenderID: bot.ID, Type: typ,
 		Ciphertext: ct, Nonce: nonce, Compression: "none", ReplyToID: replyTo, SentAt: time.Now().UTC(),
 	}
+	if typ == models.MessageTypeContact {
+		var card store.ContactBody
+		msg.Self = json.Unmarshal(plain, &card) == nil && card.UserID == bot.ID
+	}
 	if err := h.Store.SaveMessage(msg); err != nil {
 		logger.Errorf("api: save bot message in %s: %v", ch.ID, err)
 		return nil, &botFail{http.StatusInternalServerError, apistd.CodeInternal, "apiErrors.message_send_failed"}
@@ -111,7 +151,7 @@ func (h *Handler) sendBotMessage(ch *models.Channel, bot *models.User, text stri
 
 // editBotMessage replaces the content of one of the bot's own messages (the type follows the content: buttons make
 // it a `bot` message, none a plain text one).
-func (h *Handler) editBotMessage(ch *models.Channel, bot *models.User, messageID, text string, buttons [][]models.Button) (*models.Message, *botFail) {
+func (h *Handler) editBotMessage(ch *models.Channel, bot *models.User, messageID, text string, buttons [][]models.Button, format string) (*models.Message, *botFail) {
 	msg, err := h.Store.GetMessage(ch.ID, messageID)
 	if err != nil || msg.ChannelID != ch.ID {
 		return nil, &botFail{http.StatusNotFound, apistd.CodeNotFound, "apiErrors.message_not_found"}
@@ -119,7 +159,7 @@ func (h *Handler) editBotMessage(ch *models.Channel, bot *models.User, messageID
 	if msg.SenderID != bot.ID {
 		return nil, &botFail{http.StatusForbidden, apistd.CodeForbidden, "apiErrors.cannot_edit_others_message"}
 	}
-	typ, plain, _, fail := sealBotMessage(text, buttons)
+	typ, plain, _, fail := sealBotMessage(text, buttons, format)
 	if fail != nil {
 		return nil, fail
 	}
@@ -329,7 +369,12 @@ func (h *Handler) SetChannelCommands(w http.ResponseWriter, r *http.Request) {
 // PostBotMessage godoc
 //
 //	@Summary     Send a message
-//	@Description Posts text (up to 4000 characters) and optionally up to 5x5 buttons. With buttons the message type is
+//	@Description Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:
+//	@Description `location: {lat, lng, name?, address?}` or a contact card `contact: {user_id}` (exactly one of text, location and
+//	@Description contact; no buttons with them). A card may be for the bot itself, a member of the chat or a user who has used the bot
+//	@Description (403 `contact_not_allowed` otherwise) and never carries a phone number or email. The text is Markdown by default
+//	@Description (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
+//	@Description `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
 //	@Description `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
 //	@Description write to a user who interacted with it. At most 5 messages per second per channel.
 //	@Description **Access:** Bot with the `messages.send` scope in the channel.
@@ -356,7 +401,30 @@ func (h *Handler) PostBotMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Invalid requests are refused before they use up the posting budget.
-	if _, _, _, fail := sealBotMessage(body.Text, body.Buttons); fail != nil {
+	var special []byte
+	var specialType models.MessageType
+	if body.Location != nil || body.Contact != nil {
+		if (body.Location != nil && body.Contact != nil) || strings.TrimSpace(body.Text) != "" || len(body.Buttons) > 0 || body.Format != "" {
+			(&botFail{http.StatusBadRequest, apistd.CodeValidationFailed, "send exactly one of text, location and contact"}).write(w)
+			return
+		}
+		if ch.IsFederated() {
+			(&botFail{http.StatusBadRequest, "federation_unsupported_type", "locations and contacts are not available in shared channels"}).write(w)
+			return
+		}
+		var fail *botFail
+		if body.Location != nil {
+			specialType = models.MessageTypeLocation
+			special, fail = sealBotLocation(body.Location)
+		} else {
+			specialType = models.MessageTypeContact
+			special, fail = h.sealBotContact(ch, u, body.Contact)
+		}
+		if fail != nil {
+			fail.write(w)
+			return
+		}
+	} else if _, _, _, fail := sealBotMessage(body.Text, body.Buttons, body.Format); fail != nil {
 		fail.write(w)
 		return
 	}
@@ -364,7 +432,13 @@ func (h *Handler) PostBotMessage(w http.ResponseWriter, r *http.Request) {
 		tooManyRequests(w)
 		return
 	}
-	msg, fail := h.sendBotMessage(ch, u, body.Text, body.Buttons, body.ReplyToID)
+	var msg *models.Message
+	var fail *botFail
+	if special != nil {
+		msg, fail = h.postBotBody(ch, u, specialType, special, body.ReplyToID)
+	} else {
+		msg, fail = h.sendBotMessage(ch, u, body.Text, body.Buttons, body.ReplyToID, body.Format)
+	}
 	if fail != nil {
 		fail.write(w)
 		return
@@ -399,7 +473,7 @@ func (h *Handler) EditBotMessage(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body, "apiErrors.invalid_json") {
 		return
 	}
-	msg, fail := h.editBotMessage(ch, u, r.PathValue("mid"), body.Text, body.Buttons)
+	msg, fail := h.editBotMessage(ch, u, r.PathValue("mid"), body.Text, body.Buttons, body.Format)
 	if fail != nil {
 		fail.write(w)
 		return
@@ -491,6 +565,9 @@ func (h *Handler) ListBotMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	out := BotMessagePageResponse{Items: make([]bots.MessageDTO, 0, len(msgs))}
 	for _, m := range msgs {
+		if m.Type == models.MessageTypeSOS {
+			continue // never shown to bots
+		}
 		out.Items = append(out.Items, bots.BuildMessageDTO(h.Store, h.KEK, m, u))
 	}
 	if hasMore && len(msgs) > 0 {
@@ -730,7 +807,7 @@ func (h *Handler) InteractionCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	switch body.Type {
 	case "message", "update_message":
-		if _, _, _, fail := sealBotMessage(body.Text, body.Buttons); fail != nil {
+		if _, _, _, fail := sealBotMessage(body.Text, body.Buttons, body.Format); fail != nil {
 			fail.write(w)
 			return
 		}
@@ -773,7 +850,7 @@ func (h *Handler) InteractionCallback(w http.ResponseWriter, r *http.Request) {
 			writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "apiErrors.interaction_no_message")
 			return
 		}
-		msg, fail = h.editBotMessage(ch, u, in.MessageID, body.Text, body.Buttons)
+		msg, fail = h.editBotMessage(ch, u, in.MessageID, body.Text, body.Buttons, body.Format)
 	} else {
 		// The answer to a slash command replies to the chat line that shows it (unless that line was deleted).
 		replyTo := ""
@@ -782,7 +859,7 @@ func (h *Handler) InteractionCallback(w http.ResponseWriter, r *http.Request) {
 				replyTo = in.InvocationID
 			}
 		}
-		msg, fail = h.sendBotMessage(ch, u, body.Text, body.Buttons, replyTo)
+		msg, fail = h.sendBotMessage(ch, u, body.Text, body.Buttons, replyTo, body.Format)
 	}
 	if fail != nil {
 		fail.write(w)
