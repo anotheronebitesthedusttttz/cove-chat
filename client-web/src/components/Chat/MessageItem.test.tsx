@@ -428,6 +428,23 @@ describe('MessageItem', () => {
 			expect(box).toHaveValue('draft');
 		});
 
+		it('puts the caret back where it was in an editable composer', () => {
+			render(<><div contentEditable suppressContentEditableWarning tabIndex={0} data-testid="editor">draft</div>{item('m1', 'hello there')}</>);
+			const editor = screen.getByTestId('editor');
+			// jsdom does not compute isContentEditable.
+			Object.defineProperty(editor, 'isContentEditable', { value: true });
+			editor.focus();
+			window.getSelection()!.collapse(editor.firstChild, 5);
+			const text = screen.getByText('hello there');
+			fireEvent.pointerDown(text, { button: 0, pointerType: 'mouse' });
+			editor.blur();
+			window.getSelection()!.collapse(text, 0);
+			fireEvent.click(text, { detail: 1 });
+			expect(editor).toHaveFocus();
+			expect(window.getSelection()!.anchorNode).toBe(editor.firstChild);
+			expect(window.getSelection()!.anchorOffset).toBe(5);
+		});
+
 		it('does not open on links, mentions, names or code copy buttons', () => {
 			render(item('m1', 'see https://example.org and @alice\n```\ncode\n```'));
 			click(screen.getByRole('link'));

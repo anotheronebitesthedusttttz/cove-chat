@@ -12,16 +12,30 @@ export interface Press {
 	y: number;
 	pointerType: string;
 	hadSelection: boolean;
-	/** The text field that had focus, so that clicking a message does not take it away. */
-	field: HTMLElement | null;
+	/** Puts focus and the caret back into the text field that had them: clicking a message does not take them away. */
+	restoreFocus: () => void;
+}
+
+/** The press moves the page's selection to the message, so the caret has to be remembered along with the field. */
+function rememberFocus(): () => void {
+	const field = document.activeElement;
+	if (!(field instanceof HTMLElement) || !(field.matches('input, textarea') || field.isContentEditable)) return () => {};
+	const selection = window.getSelection();
+	// An input keeps its own caret; an editable element does not.
+	const caret = selection?.rangeCount && field.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null;
+	return () => {
+		field.focus({ preventScroll: true });
+		if (caret && selection) {
+			selection.removeAllRanges();
+			selection.addRange(caret);
+		}
+	};
 }
 
 const hasSelection = () => !!window.getSelection?.()?.toString();
 
 export function readPress(e: { clientX: number; clientY: number; pointerType: string }): Press {
-	const active = document.activeElement;
-	const isField = active instanceof HTMLElement && (active.matches('input, textarea') || active.isContentEditable);
-	return { x: e.clientX, y: e.clientY, pointerType: e.pointerType, hadSelection: hasSelection(), field: isField ? active : null };
+	return { x: e.clientX, y: e.clientY, pointerType: e.pointerType, hadSelection: hasSelection(), restoreFocus: rememberFocus() };
 }
 
 /**

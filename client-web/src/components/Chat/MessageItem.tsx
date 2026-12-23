@@ -601,7 +601,7 @@ export const MessageItem = memo(
 					}
 					if (!quickBarAllowed || !opensQuickBar(e, press.current, bubble)) return;
 					// The row is focusable, so the press took focus from the composer: give it back.
-					press.current?.field?.focus({ preventScroll: true });
+					press.current?.restoreFocus();
 					openQuickBar({ messageId: msg.id, x: e.clientX, y: e.clientY, row: e.currentTarget, feed: feedOf(e.currentTarget) });
 				}}
 				className={`group flex -mx-4 px-4 overflow-x-clip transition-colors relative select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 ${
