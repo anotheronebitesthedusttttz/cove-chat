@@ -599,6 +599,11 @@ export const MessageItem = memo(
 						toggleSelect(channel.id, msg.id);
 						return;
 					}
+					// The second click of a double click is selecting a word: the bar the first one opened goes away.
+					if (e.detail > 1) {
+						closeQuickBar();
+						return;
+					}
 					if (!quickBarAllowed || !opensQuickBar(e, press.current, bubble)) return;
 					// The row is focusable, so the press took focus from the composer: give it back.
 					press.current?.restoreFocus();

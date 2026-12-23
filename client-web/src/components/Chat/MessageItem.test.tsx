@@ -479,9 +479,8 @@ describe('MessageItem', () => {
 			render(item('m1', 'hello there'));
 			const text = screen.getByText('hello there');
 			click(text);
-			// The second press lands outside the bar, which closes it, and the second click must not reopen it.
-			fireEvent.pointerDown(document.body);
-			act(() => useQuickBarStore.getState().close());
+			expect(bar()).toBeInTheDocument();
+			// The second press can arrive before the popover listens for outside presses: the click itself closes it.
 			fireEvent.click(text, { detail: 2 });
 			fireEvent.click(text, { detail: 3 });
 			expect(bar()).toBeNull();
