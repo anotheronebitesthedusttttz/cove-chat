@@ -94,6 +94,8 @@ interface WhisperState {
 	unreadCount: number;
 	/** Clears the Whisper unread notice (the chat is on screen and focused). */
 	markWhisperRead: () => void;
+	/** Drops everything Whisper holds in memory. For sign-out: the next account must not see any of it. */
+	resetWhisper: () => void;
 
 	// In-place mode controls
 	enterWhisperMode: (peerId: string) => void;
@@ -173,6 +175,24 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 
 		markWhisperRead: () => {
 			if (get().unreadCount) set({ unreadCount: 0 });
+		},
+
+		resetWhisper: () => {
+			for (const m of get().activeSession?.messages ?? []) {
+				if (m.file?.blobUrl) URL.revokeObjectURL(m.file.blobUrl);
+			}
+			pendingPrivateKeys.clear();
+			set({
+				activeSession: null,
+				incomingInvite: null,
+				isWhisperModeActive: false,
+				whisperPeerId: null,
+				isSafetyNumberModalOpen: false,
+				startModalPeer: null,
+				isConnecting: false,
+				errorMessage: null,
+				unreadCount: 0,
+			});
 		},
 
 		enterWhisperMode: (peerId) => {
