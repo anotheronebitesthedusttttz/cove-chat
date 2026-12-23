@@ -1,3 +1,6 @@
+import type { LiveState } from '@/domains/location/utils/location-core';
+import type { SosState } from '@/domains/sos/utils/sos-core';
+
 export interface AuthUser {
 	/** Server-level role; only present for the signed-in account itself. */
 	server_role?: 'owner' | 'admin' | 'moderator';
@@ -32,7 +35,7 @@ export interface InvitePreview {
 }
 
 /** Message types a server may send; the client renders the ones in message-types.ts and shows a placeholder for others. */
-export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll';
+export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll' | 'location' | 'contact' | 'sos';
 
 export interface Channel {
 	id: string;
@@ -149,6 +152,12 @@ export interface Message {
 	poll?: PollSettings;
 	/** `poll` messages as listed by the server; kept up to date by poll_update / poll_me. Missing means no votes. */
 	poll_state?: PollState;
+	/** `location` messages as listed by the server: the moving position of a live share. Kept up to date by location_live. */
+	live_state?: LiveState;
+	/** `sos` messages as listed by the server: the live state of the SOS, or of an emergency-contact request. Kept up to date by sos_update. */
+	sos_state?: SosState;
+	/** Set by the server on a `contact` message whose card is the sender's own account; trust only this flag. */
+	self?: boolean;
 }
 
 export interface PollSettings {

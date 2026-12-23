@@ -63,6 +63,9 @@ class CoveApp : Application() {
 
     /** The local half of signing out: stop the socket, forget the session, wipe what this phone cached. */
     fun signOutLocally() {
+        // A live location must not keep sending after sign-out: tell the server it ended, then stop the service.
+        com.cove.chat.location.LiveShareManager.stopAll(this, notify = true)
+        com.cove.chat.sos.SosManager.reset(this)
         webSocketManager.disconnect()
         draftSync.reset()
         com.cove.chat.push.PushRegistration.forget(this)
@@ -112,15 +115,22 @@ class CoveApp : Application() {
             }
         }
         appScope.launch {
-            webSocketManager.messageFlow.collect { m -> notifyIncoming(m) }
+            webSocketManager.messageFlow.collect { m ->
+                // My own live location came back from the server: start sending positions for it.
+                if (m.type == "location" && m.senderId == preferencesManager.userId) com.cove.chat.location.LiveShareManager.bind(this@CoveApp, m.channelId, m.id)
+                notifyIncoming(m)
+            }
         }
         // The server's capability list (on connect, and again when an admin switches Whisper): hide its UI at once.
         appScope.launch {
             webSocketManager.capabilitiesFlow.collect { caps ->
                 serverFeatures.update(caps)
+                if (serverFeatures.sos.value && !preferencesManager.authToken.isNullOrBlank()) com.cove.chat.sos.SosManager.refresh(this@CoveApp)
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
             }
         }
+        // The map credit line and offline-area settings ride in the same hello: a changed setting shows without a version fetch.
+        appScope.launch { webSocketManager.mapsHelloFlow.collect { serverFeatures.applyMapsHello(it) } }
         appScope.launch {
             webSocketManager.authFailedFlow.collect {
                 withContext(Dispatchers.Main) { signOutLocally() }
@@ -141,6 +151,9 @@ class CoveApp : Application() {
                 }
             }
         }
+        // SOS: my own SOS changing (another device, the server's sweep), alerts to clear, and emergency-contact changes.
+        appScope.launch { webSocketManager.sosUpdateFlow.collect { com.cove.chat.sos.SosManager.onUpdate(this@CoveApp, it) } }
+        appScope.launch { webSocketManager.safetyContactFlow.collect { com.cove.chat.sos.SosManager.onContact() } }
         // Scheduled messages: load the pending list whenever the socket (re)connects, and say why one was dropped.
         appScope.launch {
             webSocketManager.connectionState.collect { up ->

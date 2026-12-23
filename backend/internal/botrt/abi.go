@@ -57,6 +57,14 @@ func herr(code, format string, args ...any) *HostError {
 	return &HostError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
+// Location is a place a bot sends.
+type Location struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Name    string  `json:"name"`
+	Address string  `json:"address"`
+}
+
 // SubBot is the result of create_sub_bot.
 type SubBot struct {
 	ID       string `json:"id"`
@@ -67,8 +75,13 @@ type SubBot struct {
 // Services are the effects a bot has on the chat. The Manager implements them with the same checks the Bot API
 // applies (the bot must be installed in the channel with the scope, rate limits, content rules).
 type Services interface {
-	Send(botID, channelID, text, replyTo string) (messageID string, err error)
-	Edit(botID, channelID, messageID, text string) error
+	// format is "" or "markdown" (the default) or "plain".
+	Send(botID, channelID, text, replyTo, format string) (messageID string, err error)
+	// SendLocation posts a place (a latitude and longitude with an optional name and address).
+	SendLocation(botID, channelID string, loc Location, replyTo string) (messageID string, err error)
+	// SendContact posts a contact card (a Cove account) without phone or email.
+	SendContact(botID, channelID, userID, replyTo string) (messageID string, err error)
+	Edit(botID, channelID, messageID, text, format string) error
 	Delete(botID, channelID, messageID string) error
 	React(botID, channelID, messageID, emoji string, add bool) error
 	Pin(botID, channelID, messageID string, pin bool) error
@@ -96,7 +109,7 @@ type hostState struct {
 	policy func() config.BotUploadsConfig
 	// yield lets the manager give up the bot's concurrency slot while the guest waits on the network (true) and take
 	// one again afterwards (false). Nil does nothing.
-	yield func(release bool)
+	yield func(ctx context.Context, release bool)
 
 	// per call
 	budget   *execBudget
@@ -111,6 +124,8 @@ type handler func(ctx context.Context, st *hostState, req []byte) (any, *HostErr
 
 var handlers = map[string]handler{
 	"send_message":   hSend,
+	"send_location":  hSendLocation,
+	"send_contact":   hSendContact,
 	"edit_message":   hEdit,
 	"delete_message": hDelete,
 	"react":          hReact,
@@ -185,13 +200,17 @@ func register(ctx context.Context, rt wazero.Runtime, st *hostState) error {
 func (st *hostState) call(ctx context.Context, m api.Module, name string, h handler, reqPtr, reqLen, outPtr, outCap uint32) int32 {
 	start := time.Now()
 	defer func() { st.hostTime += time.Since(start) }()
+	ectx := ctx
+	if st.ctx != nil {
+		ectx = st.ctx
+	}
 	if name == "http_fetch" {
 		// The guest is only waiting: stop its stopwatch (call_ms) and let another bot use its CPU slot. The total time
 		// of the event is still bounded by its wall-clock deadline, which cancels st.ctx and with it the request.
 		resume := st.budget.pause()
 		if st.yield != nil {
-			st.yield(true)
-			defer func() { st.yield(false); resume() }()
+			st.yield(ectx, true)
+			defer func() { st.yield(ectx, false); resume() }()
 		} else {
 			defer resume()
 		}
@@ -208,11 +227,7 @@ func (st *hostState) call(ctx context.Context, m api.Module, name string, h hand
 		}
 		req = append([]byte(nil), raw...)
 	}
-	cctx := ctx
-	if st.ctx != nil {
-		cctx = st.ctx
-	}
-	res, he := h(cctx, st, req)
+	res, he := h(ectx, st, req)
 	var out []byte
 	if he != nil {
 		out, _ = json.Marshal(map[string]any{"ok": false, "error": map[string]string{"code": he.Code, "message": he.Message}})
@@ -274,6 +289,7 @@ type sendReq struct {
 	ChannelID string `json:"channel_id"`
 	Text      string `json:"text"`
 	ReplyTo   string `json:"reply_to"`
+	Format    string `json:"format"`
 }
 
 func hSend(_ context.Context, st *hostState, req []byte) (any, *HostError) {
@@ -284,7 +300,49 @@ func hSend(_ context.Context, st *hostState, req []byte) (any, *HostError) {
 	if he := st.can(botpkg.ActionSendMessage); he != nil {
 		return nil, he
 	}
-	id, err := st.svc.Send(st.botID, r.ChannelID, r.Text, r.ReplyTo)
+	id, err := st.svc.Send(st.botID, r.ChannelID, r.Text, r.ReplyTo, r.Format)
+	if err != nil {
+		return nil, classify(err)
+	}
+	return map[string]string{"message_id": id}, nil
+}
+
+type sendLocationReq struct {
+	ChannelID string `json:"channel_id"`
+	ReplyTo   string `json:"reply_to"`
+	Location
+}
+
+func hSendLocation(_ context.Context, st *hostState, req []byte) (any, *HostError) {
+	var r sendLocationReq
+	if he := decode(req, &r); he != nil {
+		return nil, he
+	}
+	if he := st.can(botpkg.ActionSendMessage); he != nil {
+		return nil, he
+	}
+	id, err := st.svc.SendLocation(st.botID, r.ChannelID, r.Location, r.ReplyTo)
+	if err != nil {
+		return nil, classify(err)
+	}
+	return map[string]string{"message_id": id}, nil
+}
+
+type sendContactReq struct {
+	ChannelID string `json:"channel_id"`
+	ReplyTo   string `json:"reply_to"`
+	UserID    string `json:"user_id"`
+}
+
+func hSendContact(_ context.Context, st *hostState, req []byte) (any, *HostError) {
+	var r sendContactReq
+	if he := decode(req, &r); he != nil {
+		return nil, he
+	}
+	if he := st.can(botpkg.ActionSendMessage); he != nil {
+		return nil, he
+	}
+	id, err := st.svc.SendContact(st.botID, r.ChannelID, r.UserID, r.ReplyTo)
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -295,6 +353,7 @@ type editReq struct {
 	ChannelID string `json:"channel_id"`
 	MessageID string `json:"message_id"`
 	Text      string `json:"text"`
+	Format    string `json:"format"`
 }
 
 func hEdit(_ context.Context, st *hostState, req []byte) (any, *HostError) {
@@ -305,7 +364,7 @@ func hEdit(_ context.Context, st *hostState, req []byte) (any, *HostError) {
 	if he := st.can(botpkg.ActionEditOwnMessages); he != nil {
 		return nil, he
 	}
-	return struct{}{}, classify(st.svc.Edit(st.botID, r.ChannelID, r.MessageID, r.Text))
+	return struct{}{}, classify(st.svc.Edit(st.botID, r.ChannelID, r.MessageID, r.Text, r.Format))
 }
 
 type msgRef struct {

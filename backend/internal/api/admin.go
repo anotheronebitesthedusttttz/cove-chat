@@ -89,6 +89,7 @@ type ConfigChanges struct {
 	ServerDev              *bool   `json:"server.dev,omitempty"`
 	CaptchaEnabled         *bool   `json:"captcha.enabled,omitempty"`
 	CaptchaDifficulty      *string `json:"captcha.difficulty,omitempty" enums:"low,medium,high"`
+	SessionsGeoIP          *string `json:"sessions.geoip,omitempty" enums:"off,country,city"`
 	UpdateManifestURL      *string `json:"update.manifest_url,omitempty"`
 	UpdateGitHubFallback   *bool   `json:"update.github_fallback,omitempty"`
 	UpdateNotifyAdmins     *bool   `json:"update.notify_admins,omitempty"`
@@ -103,6 +104,20 @@ type ConfigChanges struct {
 	PacksMaxUserStorageMB *int      `json:"packs.max_user_storage_mb,omitempty"`
 
 	WhisperEnabled *bool `json:"whisper.enabled,omitempty"`
+
+	MapsEnabled       *bool   `json:"maps.enabled,omitempty"`
+	MapsTileURL       *string `json:"maps.tile_url,omitempty"`
+	MapsAttribution   *string `json:"maps.attribution,omitempty"`
+	MapsSearchEnabled *bool   `json:"maps.search_enabled,omitempty"`
+	MapsSearchURL     *string `json:"maps.search_url,omitempty"`
+	MapsCacheMB       *int    `json:"maps.cache_mb,omitempty"`
+	MapsCacheDays     *int    `json:"maps.cache_days,omitempty"`
+	MapsAreaCache     *bool   `json:"maps.area_cache,omitempty"`
+	MapsAreaRadiusKM  *int    `json:"maps.area_radius_km,omitempty"`
+	MapsAreaMaxZoom   *int    `json:"maps.area_max_zoom,omitempty"`
+
+	SafetySOSEnabled     *bool   `json:"safety.sos_enabled,omitempty"`
+	SafetyHelpChannelID *string `json:"safety.help_channel_id,omitempty"`
 
 	BotsEnabled                       *bool   `json:"bots.enabled,omitempty"`
 	BotsCreation                      *string `json:"bots.creation,omitempty" enums:"admins,users,disabled"`
@@ -395,6 +410,13 @@ func (h *Handler) AdminUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if cur, rerr := h.readConfig(); rerr == nil {
+		if cerr := config.CheckMapsChange(cur, changes); cerr != nil {
+			writeError(w, http.StatusBadRequest, "admin.errors.invalid_setting: "+cerr.Error())
+			return
+		}
+	}
+
 	for _, c := range changes {
 		if strings.HasPrefix(c.Setting.Key, "bots.") && !models.CanInstallBots(actor.ServerRole) {
 			writeError(w, http.StatusForbidden, "admin.errors.admin_only_setting")
@@ -475,11 +497,20 @@ func (h *Handler) applyLiveSettings() {
 	h.Settings.SetRegistrationMode(cfg.Registration.Mode)
 	h.Settings.SetLimits(cfg.Server.MaxFileSizeMB, cfg.Server.MaxVideoSizeMB, cfg.Server.MaxVideoDurationSec)
 	h.Settings.SetCaptcha(cfg.Captcha.Enabled, cfg.Captcha.Difficulty)
+	if h.GeoManager != nil {
+		h.GeoManager.SetMode(cfg.Sessions.GeoIP)
+	}
 	h.Settings.SetEmoji(cfg.Emoji)
 	h.Settings.SetPacks(cfg.Packs)
 	oldBots := h.Settings.Bots()
 	h.Settings.SetBots(cfg.Bots)
 	if h.Hub != nil && (oldBots.Enabled != cfg.Bots.Enabled || oldBots.Uploads.Enabled != cfg.Bots.Uploads.Enabled || oldBots.Uploads.CodeEnabled != cfg.Bots.Uploads.CodeEnabled) {
+		h.Hub.BroadcastCapabilities()
+	}
+	if h.Settings.SetMaps(cfg.Maps) && h.Hub != nil {
+		h.Hub.BroadcastCapabilities()
+	}
+	if h.Settings.SetSafety(cfg.Safety) && h.Hub != nil {
 		h.Hub.BroadcastCapabilities()
 	}
 	h.Settings.SetMarketplace(cfg.Marketplace)

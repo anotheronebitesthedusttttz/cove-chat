@@ -29,17 +29,23 @@ object BotLogic {
         return (scheme == "https" || scheme == "http") && !uri.host.isNullOrEmpty() && uri.userInfo == null
     }
 
+    /** What a request button may ask for. */
+    val REQUESTS = setOf("location", "contact")
+
     private fun parseButton(e: JsonElement): BotButton? {
         val o = e as? JsonObject ?: return null
         val label = (o["label"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
         if (label.isEmpty()) return null
         val customId = (o["custom_id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
         val url = (o["url"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
-        if ((customId == null) == (url == null)) return null
+        val rawRequest = (o["request"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
+        // An unknown request (from a newer server) drops the button; exactly one of callback, link or request is allowed.
+        if (rawRequest != null && rawRequest !in REQUESTS) return null
+        if (listOfNotNull(customId, url, rawRequest).size != 1) return null
         if (url != null && !isSafeButtonUrl(url)) return null
         val style = (o["style"] as? JsonPrimitive)?.contentOrNull?.takeIf { it in styles } ?: "secondary"
         val disabled = (o["disabled"] as? JsonPrimitive)?.booleanOrNull == true
-        return BotButton(label, style, customId, url, disabled)
+        return BotButton(label, style, customId, url, disabled, rawRequest)
     }
 
     /**
@@ -54,11 +60,15 @@ object BotLogic {
         val rows = ((root["buttons"] as? JsonArray) ?: JsonArray(emptyList())).take(5).mapNotNull { row ->
             (row as? JsonArray)?.take(5)?.mapNotNull(::parseButton)?.takeIf { it.isNotEmpty() }
         }
-        return BotMessageBody(body, rows)
+        val plain = (root["format"] as? JsonPrimitive)?.takeIf { it.isString }?.content == "plain"
+        return BotMessageBody(body, rows, plain)
     }
 
     /** Plain text of a bot message for previews and quotes. */
-    fun preview(text: String?): String = parseBotMessage(text)?.text.orEmpty()
+    fun preview(text: String?): String {
+        val body = parseBotMessage(text) ?: return ""
+        return if (body.plain) body.text else com.cove.chat.ui.components.stripMarkdown(body.text)
+    }
 
     private val botName = Regex("^[a-z0-9][a-z0-9_.-]{1,31}$")
 

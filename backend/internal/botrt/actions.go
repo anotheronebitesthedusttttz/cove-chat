@@ -1,6 +1,7 @@
 package botrt
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -123,25 +124,70 @@ func (a *Actions) dmAllowed(ch *models.Channel, botID string) error {
 	return nil
 }
 
-func checkText(text string) (models.MessageType, []byte, error) {
+func checkText(text, format string) (models.MessageType, []byte, error) {
 	if strings.TrimSpace(text) == "" {
 		return "", nil, herr(ErrInvalid, "the text is empty")
 	}
 	if _, err := bots.ValidateMessage(text, nil); err != nil {
 		return "", nil, herr(ErrInvalid, "%s", bots.Reason(err))
 	}
-	return models.MessageTypeText, []byte(text), nil
+	format, err := bots.NormalizeFormat(format)
+	if err != nil {
+		return "", nil, herr(ErrInvalid, "%s", bots.Reason(err))
+	}
+	if format == "" {
+		return models.MessageTypeText, []byte(text), nil
+	}
+	// Plain text is stored as a `bot` body that carries the format, so clients show it exactly as sent.
+	body, _ := json.Marshal(models.BotMessageBody{V: 1, Text: text, Format: format})
+	if len(body) > bots.MaxRichBodyBytes {
+		return "", nil, herr(ErrInvalid, "message is too large")
+	}
+	return models.MessageTypeBot, body, nil
 }
 
-// Send posts a text message as the bot.
-func (a *Actions) Send(botID, channelID, text, replyTo string) (string, error) {
-	typ, plain, err := checkText(text)
+// Send posts a message as the bot: Markdown text, or plain text when format is "plain".
+func (a *Actions) Send(botID, channelID, text, replyTo, format string) (string, error) {
+	typ, plain, err := checkText(text, format)
 	if err != nil {
 		return "", err
 	}
+	return a.post(botID, channelID, typ, plain, replyTo)
+}
+
+// SendLocation posts a place as the bot (never a live location).
+func (a *Actions) SendLocation(botID, channelID string, loc Location, replyTo string) (string, error) {
+	lat, lng := loc.Lat, loc.Lng
+	plain, _ := json.Marshal(store.LocationBody{V: 1, Lat: &lat, Lng: &lng, Name: loc.Name, Address: loc.Address})
+	if _, err := store.ParseLocationBody(plain, a.now()); err != nil {
+		return "", herr(ErrInvalid, "a location needs a latitude from -90 to 90, a longitude from -180 to 180, a name up to %d and an address up to %d characters", store.MaxLocationName, store.MaxLocationAddress)
+	}
+	return a.post(botID, channelID, models.MessageTypeLocation, plain, replyTo)
+}
+
+// SendContact posts a contact card as the bot: for itself, a member of the channel or a user who has used the bot.
+// The card never carries a phone number or an email.
+func (a *Actions) SendContact(botID, channelID, userID, replyTo string) (string, error) {
+	plain, err := a.Store.BotContactBody(botID, channelID, userID)
+	switch {
+	case errors.Is(err, store.ErrContactInvalid):
+		return "", herr(ErrInvalid, "that account does not exist")
+	case errors.Is(err, store.ErrContactNotAllowed):
+		return "", herr(ErrDenied, "a bot can send a card for itself, for a member of this chat or for someone who has used the bot")
+	case err != nil:
+		return "", herr(ErrInternal, "something went wrong on the server")
+	}
+	return a.post(botID, channelID, models.MessageTypeContact, plain, replyTo)
+}
+
+// post checks the channel and the DM rules, seals the body and stores and announces the message.
+func (a *Actions) post(botID, channelID string, typ models.MessageType, plain []byte, replyTo string) (string, error) {
 	ch, err := a.channelFor(botID, channelID)
 	if err != nil {
 		return "", err
+	}
+	if typ == models.MessageTypeContact && ch.IsFederated() {
+		return "", herr(ErrInvalid, "contacts are not available in shared channels")
 	}
 	if err := a.dmAllowed(ch, botID); err != nil {
 		return "", err
@@ -162,6 +208,10 @@ func (a *Actions) Send(botID, channelID, text, replyTo string) (string, error) {
 	msg := &models.Message{
 		ID: store.NewMessageID(), ChannelID: channelID, SenderID: botID, Type: typ, Ciphertext: ct, Nonce: nonce,
 		Compression: "none", ReplyToID: replyTo, SentAt: a.now().UTC(),
+	}
+	if typ == models.MessageTypeContact {
+		var card store.ContactBody
+		msg.Self = json.Unmarshal(plain, &card) == nil && card.UserID == botID
 	}
 	if err := a.Store.SaveMessage(msg); err != nil {
 		logger.Warnf("botrt: could not save a message of bot %s: %v", botID, err)
@@ -193,8 +243,8 @@ func (a *Actions) ownMessage(botID, channelID, messageID string) (*models.Channe
 }
 
 // Edit replaces the text of one of the bot's own messages.
-func (a *Actions) Edit(botID, channelID, messageID, text string) error {
-	typ, plain, err := checkText(text)
+func (a *Actions) Edit(botID, channelID, messageID, text, format string) error {
+	typ, plain, err := checkText(text, format)
 	if err != nil {
 		return err
 	}

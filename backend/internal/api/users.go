@@ -131,6 +131,8 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A running SOS ends and every emergency contact link goes before the account does.
+	h.dropSafetyOfUser(session.UserID)
 	if err := h.Store.DeleteUser(session.UserID); err != nil {
 		writeInternal(w, "delete account "+session.UserID, err, "apiErrors.account_delete_failed")
 		return
@@ -480,6 +482,7 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 		IsBot:            u.IsBot(),
 		Verified:         u.IsVerifiedBot(),
 		Domain:           u.ShownDomain(),
+		IsRemote:         u.IsRemote(),
 		Status:           u.Status,
 		StatusPreference: u.StatusPreference,
 		AvatarID:         u.AvatarID,

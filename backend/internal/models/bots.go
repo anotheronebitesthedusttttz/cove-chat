@@ -141,6 +141,29 @@ type Button struct {
 	CustomID string `json:"custom_id,omitempty"`
 	URL      string `json:"url,omitempty"`
 	Disabled bool   `json:"disabled,omitempty"`
+	// Request, when set, makes the button ask the person for something instead of calling the bot: pressing it opens
+	// a consent dialog and, on confirm, sends a normal visible message into the chat (see ButtonRequests). Such a
+	// button has a label and nothing else: no custom_id and no url.
+	Request string `json:"request,omitempty"`
+}
+
+// Requests a button can make (Button.Request).
+const (
+	ButtonRequestLocation = "location"
+	ButtonRequestContact  = "contact"
+)
+
+// ButtonRequests lists every valid Button.Request.
+var ButtonRequests = []string{ButtonRequestLocation, ButtonRequestContact}
+
+// ValidButtonRequest reports whether r is a known Button.Request.
+func ValidButtonRequest(r string) bool {
+	for _, k := range ButtonRequests {
+		if k == r {
+			return true
+		}
+	}
+	return false
 }
 
 // BotMessageBody is the plaintext JSON inside an encrypted `bot` message.
@@ -148,6 +171,8 @@ type BotMessageBody struct {
 	V       int        `json:"v"`
 	Text    string     `json:"text"`
 	Buttons [][]Button `json:"buttons,omitempty"`
+	// Format is "plain" when clients must show Text exactly as sent; empty means Markdown (the default).
+	Format string `json:"format,omitempty"`
 }
 
 // Keyboard is the action menu a bot shows in a channel, replacing the composer's input area: bkb:{channel}:{bot}.

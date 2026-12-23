@@ -40,6 +40,38 @@ definitions:
       username:
         type: string
     type: object
+  cove_backend_internal_bots.ContactDTO:
+    properties:
+      domain:
+        type: string
+      email:
+        type: string
+      phone:
+        type: string
+      self:
+        type: boolean
+      user_id:
+        type: string
+      username:
+        type: string
+    type: object
+  cove_backend_internal_bots.LocationDTO:
+    properties:
+      acc:
+        type: number
+      address:
+        type: string
+      lat:
+        type: number
+      live:
+        description: Live is true when the person shares their position live; the
+          bot gets the first position only.
+        type: boolean
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
   cove_backend_internal_bots.MessageDTO:
     properties:
       author:
@@ -52,12 +84,21 @@ definitions:
         type: array
       channel_id:
         type: string
+      contact:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_bots.ContactDTO'
+        description: Contact is the card of a `contact` message.
       content:
         type: string
       edited_at:
         type: string
       id:
         type: string
+      location:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_bots.LocationDTO'
+        description: Location is the place of a `location` message (never a live share's
+          moving position).
       mentioned:
         description: Mentioned is true when the message mentions the receiving bot
           by @username or replies to one of its messages.
@@ -258,6 +299,12 @@ definitions:
         type: boolean
       label:
         type: string
+      request:
+        description: |-
+          Request, when set, makes the button ask the person for something instead of calling the bot: pressing it opens
+          a consent dialog and, on confirm, sends a normal visible message into the chat (see ButtonRequests). Such a
+          button has a label and nothing else: no custom_id and no url.
+        type: string
       style:
         type: string
       url:
@@ -289,6 +336,21 @@ definitions:
       type:
         type: string
     type: object
+  cove_backend_internal_models.LiveState:
+    properties:
+      acc:
+        type: number
+      ended:
+        type: boolean
+      lat:
+        type: number
+      lng:
+        type: number
+      until:
+        type: string
+      updated_at:
+        type: string
+    type: object
   cove_backend_internal_models.Message:
     properties:
       channel_id:
@@ -312,6 +374,12 @@ definitions:
         type: string
       id:
         type: string
+      live_state:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_models.LiveState'
+        description: |-
+          LiveState is the current position of a live location message, filled in only when messages are listed (the
+          position lives under its own key, see internal/db/location.go).
       mention_everyone:
         type: boolean
       mention_here:
@@ -355,6 +423,11 @@ definitions:
         type: array
       reply_to_id:
         type: string
+      self:
+        description: |-
+          Self is set by the server on a `contact` message whose card is the sender's own account. Clients and bots
+          trust only this flag, never the body.
+        type: boolean
       sender_id:
         type: string
       sent_at:
@@ -364,6 +437,12 @@ definitions:
         items:
           type: integer
         type: array
+      sos_state:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_models.SOSState'
+        description: |-
+          SOSState is the live state of an `sos` message, filled in when messages are listed and on the message event
+          (see internal/db/safety.go).
       type:
         allOf:
         - $ref: '#/definitions/cove_backend_internal_models.MessageType'
@@ -378,6 +457,9 @@ definitions:
     - invite
     - sticker
     - poll
+    - location
+    - contact
+    - sos
     - bot
     type: string
     x-enum-varnames:
@@ -388,6 +470,9 @@ definitions:
     - MessageTypeInvite
     - MessageTypeSticker
     - MessageTypePoll
+    - MessageTypeLocation
+    - MessageTypeContact
+    - MessageTypeSOS
     - MessageTypeBot
   cove_backend_internal_models.PollSettings:
     properties:
@@ -457,6 +542,35 @@ definitions:
       sent_at:
         type: string
       text:
+        type: string
+    type: object
+  cove_backend_internal_models.SOSState:
+    properties:
+      acc:
+        type: number
+      ended_at:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      on_my_way:
+        items:
+          type: string
+        type: array
+      started_at:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+      user_id:
         type: string
     type: object
   internal_api.AddMembersRequest:
@@ -734,6 +848,11 @@ definitions:
           $ref: '#/definitions/cove_backend_internal_models.BotCommand'
         type: array
     type: object
+  internal_api.BotContactRequest:
+    properties:
+      user_id:
+        type: string
+    type: object
   internal_api.BotDMRequest:
     properties:
       user_id:
@@ -742,6 +861,17 @@ definitions:
   internal_api.BotDMResponse:
     properties:
       channel_id:
+        type: string
+    type: object
+  internal_api.BotLocationRequest:
+    properties:
+      address:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
         type: string
     type: object
   internal_api.BotMemberPageResponse:
@@ -779,6 +909,23 @@ definitions:
             $ref: '#/definitions/cove_backend_internal_models.Button'
           type: array
         type: array
+      contact:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotContactRequest'
+        description: Contact sends a contact card (a Cove account) instead of text.
+          The card never carries a phone number or email.
+      format:
+        description: Format is "markdown" (default) or "plain". Plain text is shown
+          exactly as sent, without formatting.
+        enum:
+        - markdown
+        - plain
+        type: string
+      location:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotLocationRequest'
+        description: Location sends a place instead of text (exactly one of text,
+          location and contact; no buttons or format with it).
       reply_to_id:
         type: string
       text:
@@ -1555,6 +1702,26 @@ definitions:
         - allowlist
         - open
         type: string
+      maps.area_cache:
+        type: boolean
+      maps.area_max_zoom:
+        type: integer
+      maps.area_radius_km:
+        type: integer
+      maps.attribution:
+        type: string
+      maps.cache_days:
+        type: integer
+      maps.cache_mb:
+        type: integer
+      maps.enabled:
+        type: boolean
+      maps.search_enabled:
+        type: boolean
+      maps.search_url:
+        type: string
+      maps.tile_url:
+        type: string
       marketplace.enabled:
         type: boolean
       marketplace.public_key:
@@ -1583,6 +1750,10 @@ definitions:
         type: string
       retention.messages_days:
         type: integer
+      safety.help_channel_id:
+        type: string
+      safety.sos_enabled:
+        type: boolean
       security.token_expire_hours:
         type: integer
       server.dev:
@@ -1601,6 +1772,12 @@ definitions:
         type: integer
       server.trust_proxy_headers:
         type: boolean
+      sessions.geoip:
+        enum:
+        - "off"
+        - country
+        - city
+        type: string
       update.github_fallback:
         type: boolean
       update.manifest_url:
@@ -1657,6 +1834,24 @@ definitions:
         description: '"enum" | "int" | "bool" | "string" | "list" | "domains"'
         type: string
       value: {}
+    type: object
+  internal_api.ContactDetailsRequest:
+    properties:
+      email:
+        example: ali@example.com
+        type: string
+      phone:
+        example: +90 555 123 45 67
+        type: string
+    type: object
+  internal_api.ContactDetailsResponse:
+    properties:
+      email:
+        example: ali@example.com
+        type: string
+      phone:
+        example: "+905551234567"
+        type: string
     type: object
   internal_api.CreateBotRequest:
     properties:
@@ -2046,6 +2241,12 @@ definitions:
             $ref: '#/definitions/cove_backend_internal_models.Button'
           type: array
         type: array
+      format:
+        description: Format is "markdown" (default) or "plain".
+        enum:
+        - markdown
+        - plain
+        type: string
       text:
         type: string
       type:
@@ -2263,6 +2464,33 @@ definitions:
         type: string
       username:
         example: alice
+        type: string
+    type: object
+  internal_api.MapAreaRequest:
+    properties:
+      lat:
+        example: 41.0256
+        type: number
+      lng:
+        example: 28.9744
+        type: number
+    type: object
+  internal_api.MapPlace:
+    properties:
+      address:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
+  internal_api.MapReverseResponse:
+    properties:
+      address:
+        type: string
+      name:
         type: string
     type: object
   internal_api.MarketplaceCommand:
@@ -2896,6 +3124,99 @@ definitions:
         description: Password is the owner's current password.
         type: string
     type: object
+  internal_api.SOSMessageRef:
+    properties:
+      channel_id:
+        type: string
+      message_id:
+        type: string
+    type: object
+  internal_api.SOSPositionRequest:
+    properties:
+      acc:
+        description: Acc is the accuracy radius in metres (0 when unknown).
+        example: 12.5
+        type: number
+      lat:
+        example: 41.0082
+        type: number
+      lng:
+        example: 28.9784
+        type: number
+    type: object
+  internal_api.SOSResponse:
+    properties:
+      accepted:
+        description: 'Accepted is set on a position update: false when it came within
+          5 seconds of the last one and was dropped.'
+        type: boolean
+      messages:
+        description: |-
+          Messages are the messages the SOS was posted as (start only): one in the direct chat with each accepted
+          emergency contact, and one in the help channel when the admin set one. Empty when there was nobody to tell.
+        items:
+          $ref: '#/definitions/internal_api.SOSMessageRef'
+        type: array
+      sos_state:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_models.SOSState'
+        description: SOSState is the SOS now (null from GET /api/safety/sos/active
+          when none runs).
+    type: object
+  internal_api.SOSStartRequest:
+    properties:
+      note:
+        description: Note is a short message for the people who get the SOS (at most
+          200 characters).
+        example: Lost near the north gate
+        type: string
+    type: object
+  internal_api.SafetyContactItem:
+    properties:
+      avatar_id:
+        type: string
+      created_at:
+        type: string
+      domain:
+        type: string
+      status:
+        enum:
+        - waiting
+        - accepted
+        example: waiting
+        type: string
+      user_id:
+        type: string
+      username:
+        type: string
+    type: object
+  internal_api.SafetyContactsResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/internal_api.SafetyContactItem'
+        type: array
+    type: object
+  internal_api.SafetySettingsRequest:
+    properties:
+      emergency_number:
+        description: EmergencyNumber is the local emergency number (free text, at
+          most 16 characters), shown on the SOS screen.
+        example: "112"
+        type: string
+      share_phone:
+        description: SharePhone sends the saved phone number (Settings > Account >
+          Contact details) to emergency contacts with an SOS.
+        type: boolean
+    type: object
+  internal_api.SafetySettingsResponse:
+    properties:
+      emergency_number:
+        example: "112"
+        type: string
+      share_phone:
+        type: boolean
+    type: object
   internal_api.ScheduleMessageRequest:
     properties:
       ciphertext:
@@ -3093,6 +3414,12 @@ definitions:
         example: 203.0.113.7
         type: string
       last_active_at:
+        type: string
+      location_credit:
+        description: |-
+          LocationCredit names the data source that must be credited next to locations ("DB-IP" while the built-in
+          database is in use; empty otherwise). Clients show "IP location by <name>" with a link to https://db-ip.com.
+        example: DB-IP
         type: string
       platform:
         example: Windows
@@ -3581,6 +3908,30 @@ definitions:
         items:
           type: string
         type: array
+      maps_area_cache:
+        description: |-
+          MapsAreaCache is true while the server warms its tile cache around shared places (`[maps] area_cache`); clients then
+          report the places they see (`POST /api/maps/area`) and keep the surrounding radius and zoom range for offline.
+        example: true
+        type: boolean
+      maps_area_max_zoom:
+        example: 16
+        type: integer
+      maps_area_radius_km:
+        description: MapsAreaRadiusKM and MapsAreaMaxZoom describe the warmed area,
+          so a client keeping maps offline uses the same bounds.
+        example: 2
+        type: integer
+      maps_attribution:
+        description: MapsAttribution is the credit line clients draw on every map;
+          present only while the `maps` capability is.
+        example: © OpenStreetMap
+        type: string
+      maps_cache_days:
+        description: MapsCacheDays is how long a tile stays valid, in days; clients
+          refresh their own tile cache on the same schedule.
+        example: 7
+        type: integer
       min_client_version:
         description: MinClientVersion is the oldest client semver the admin supports;
           empty when none is set.
@@ -6488,7 +6839,12 @@ paths:
       consumes:
       - application/json
       description: |-
-        Posts text (up to 4000 characters) and optionally up to 5x5 buttons. With buttons the message type is
+        Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:
+        `location: {lat, lng, name?, address?}` or a contact card `contact: {user_id}` (exactly one of text, location and
+        contact; no buttons with them). A card may be for the bot itself, a member of the chat or a user who has used the bot
+        (403 `contact_not_allowed` otherwise) and never carries a phone number or email. The text is Markdown by default
+        (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
+        `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
         `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
         write to a user who interacted with it. At most 5 messages per second per channel.
         **Access:** Bot with the `messages.send` scope in the channel.
@@ -8211,6 +8567,9 @@ paths:
         A `poll` message carries its plaintext settings as `poll` (`{options, multiple, anonymous, closes_at}`) and its
         tally as `poll_state`: `{counts, total_voters, closed, my_votes, voters}`; `voters` (per option, the first 100
         user ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.
+        A `location` message that is shared live carries `live_state`: `{lat, lng, acc, updated_at, until, ended}`, the last
+        position the sender reported. `ended` is true once the sender stopped sharing or `until` passed. Positions arrive
+        as `location_live` events (docs/api-standard.md).
         **Access:** Channel Member.
       parameters:
       - description: Channel ID
@@ -9410,6 +9769,209 @@ paths:
       summary: Log out and invalidate session
       tags:
       - auth
+  /api/maps/area:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Only does something when the admin turned on `[maps] area_cache` (the `maps_area_cache` flag of `GET /api/version`): the
+        server then slowly (about 2 tiles per second) warms its own tile cache around the position, from zoom 10 up to
+        `area_max_zoom` within `area_radius_km`, so the area still shows when the tile host is out of reach. The answer is always
+        204: the work happens in the background, and with the setting off nothing happens. 404 `maps_disabled` when maps are
+        off. Rate limited per account. The position is never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Position
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.MapAreaRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask the server to keep the map around a shared place
+      tags:
+      - maps
+  /api/maps/reverse:
+    get:
+      description: |-
+        Returns `{name, address}` for the position (reverse geocoding at the configured search host). Cached for a day, with the
+        position rounded to about 10 metres. 404 `maps_disabled` when maps or search are off, 404 `not_found` when nothing is
+        there. Shares the search rate limit. The position is never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Latitude
+        in: query
+        name: lat
+        required: true
+        type: number
+      - description: Longitude
+        in: query
+        name: lng
+        required: true
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.MapReverseResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Name the place at a position
+      tags:
+      - maps
+  /api/maps/search:
+    get:
+      description: |-
+        Looks the text up at the search host the admin configured (`[maps] search_url`, Nominatim by default) and returns at
+        most 8 places `[{name, address, lat, lng}]`. `lat` and `lng`, when given, rank nearer places higher. Cached for a day.
+        404 `maps_disabled` when maps or search are off. Rate limited per account (1 per second). The text is never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: What to look for (at most 200 characters)
+        in: query
+        name: q
+        required: true
+        type: string
+      - description: Map centre latitude
+        in: query
+        name: lat
+        type: number
+      - description: Map centre longitude
+        in: query
+        name: lng
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_api.MapPlace'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Search for a place
+      tags:
+      - maps
+  /api/maps/tiles/{z}/{x}/{y}.png:
+    get:
+      description: |-
+        A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (`[maps] tile_url`) and
+        cached on this server, so devices never contact the tile host. The response is `Cache-Control: private,
+        max-age=<cache_days * 86400>`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails
+        and nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Zoom (0-19)
+        in: path
+        name: z
+        required: true
+        type: integer
+      - description: Tile column
+        in: path
+        name: x
+        required: true
+        type: integer
+      - description: Tile row
+        in: path
+        name: "y"
+        required: true
+        type: integer
+      produces:
+      - image/png
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a map tile
+      tags:
+      - maps
   /api/me:
     get:
       description: '**Access:** Authenticated.'
@@ -9439,6 +10001,84 @@ paths:
       security:
       - BearerAuth: []
       summary: Get current authenticated user
+      tags:
+      - users
+  /api/me/contact-details:
+    get:
+      description: |-
+        The phone number and email the caller saved for their own contact card. They are private: only their
+        owner can read them. They never appear in a profile, a user listing, a search, an admin list, a bot or
+        another server; they travel only on a `contact` message the owner sends of their own card.
+        **Access:** Authenticated (self only).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ContactDetailsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get my private contact details
+      tags:
+      - users
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the caller's phone number (5 to 20 characters of digits, spaces, `+`, `-`, `(` and `)`; stored
+        as digits with an optional leading `+`) and email (at most 254 characters). An empty field removes it.
+        Invalid values are 400 `contact_details_invalid`.
+        **Access:** Authenticated (self only). Bots cannot have contact details.
+      parameters:
+      - description: Phone and email
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.ContactDetailsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ContactDetailsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save my private contact details
       tags:
       - users
   /api/me/drafts:
@@ -10603,6 +11243,712 @@ paths:
       summary: Handle a report
       tags:
       - reports
+  /api/safety/contacts:
+    get:
+      description: |-
+        The people the caller asked to be their emergency contacts, oldest first, each `waiting` (not accepted
+        yet; they never get an SOS) or `accepted`. At most 5.
+        **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SafetyContactsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List my emergency contacts
+      tags:
+      - safety
+  /api/safety/contacts/{user_id}:
+    delete:
+      description: |-
+        Takes the person off the caller's list (waiting or accepted) and tells both sides with `safety_contact`
+        (status `removed`). Idempotent: 204 also when the person was not on the list.
+        **Access:** Authenticated.
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove an emergency contact
+      tags:
+      - safety
+    put:
+      description: |-
+        Records a request (status `waiting`), tells the person with the `safety_contact` event and posts a request
+        line in your direct chat with them (an `sos` message of kind `contact_request`) when direct messages between
+        you are allowed. Asking someone who is already asked or accepted changes nothing (200). At most 5 people:
+        the 6th is 409 `sos_contact_limit`. Only people of this server: yourself, bots, the system account, deleted
+        and remote accounts are 400 `validation_failed`; someone who blocked you (or whom you blocked) is 403 `forbidden`.
+        **Access:** Authenticated.
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SafetyContactItem'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.SafetyContactItem'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask someone to be my emergency contact
+      tags:
+      - safety
+  /api/safety/requests:
+    get:
+      description: |-
+        Newest first, at most 200. `user_id` is the person who asked; status `waiting` needs an answer, `accepted`
+        means the caller is that person's emergency contact now.
+        **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SafetyContactsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List who asked me to be their emergency contact
+      tags:
+      - safety
+  /api/safety/requests/{user_id}:
+    delete:
+      description: |-
+        Works on a waiting request and on an accepted one; the person is told with `safety_contact` (status
+        `stopped`). Idempotent: 204 also when there was none.
+        **Access:** Authenticated.
+      parameters:
+      - description: User ID of the person who asked
+        in: path
+        name: user_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stop being someone's emergency contact
+      tags:
+      - safety
+  /api/safety/requests/{user_id}/accept:
+    post:
+      description: |-
+        From now on the caller gets this person's SOS alerts, and they ring through a muted chat. Accepting twice
+        is fine (200). 404 when there is no such request. Both sides get `safety_contact` (status `accepted`) and the
+        request line in the DM turns accepted.
+        **Access:** Authenticated.
+      parameters:
+      - description: User ID of the person who asked
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SafetyContactItem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Accept an emergency contact request
+      tags:
+      - safety
+  /api/safety/requests/{user_id}/decline:
+    post:
+      description: |-
+        Deletes the request; the person is told with `safety_contact` (status `declined`) and the request line
+        closes. Idempotent: 204 also when there was none.
+        **Access:** Authenticated.
+      parameters:
+      - description: User ID of the person who asked
+        in: path
+        name: user_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Decline an emergency contact request
+      tags:
+      - safety
+  /api/safety/settings:
+    get:
+      description: |-
+        The local emergency number (free text, at most 16 characters; shown on the SOS screen and used by the
+        Android call button) and whether the saved phone number goes to emergency contacts with an SOS. Private to
+        the caller. 404 `sos_disabled` while the admin has SOS switched off (`[safety] sos_enabled`).
+        **Access:** Authenticated (self only).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SafetySettingsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get my safety settings
+      tags:
+      - safety
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces both settings. A number over 16 characters (or with control characters) is 400 `sos_invalid`.
+        Sharing the phone sends the number saved in `/api/me/contact-details` to emergency contacts only, inside
+        the SOS message in their direct chat with the caller; nothing is sent when no phone is saved.
+        **Access:** Authenticated (self only).
+      parameters:
+      - description: Settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SafetySettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SafetySettingsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save my safety settings
+      tags:
+      - safety
+  /api/safety/sos:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Asks the caller's accepted emergency contacts (and the help channel, when the admin set `[safety]
+        help_channel_id`) for help. It never calls emergency services. The server posts an `sos` message in the
+        caller's direct chat with each accepted contact (never with people still `waiting`) and in the help channel,
+        keeps the SOS as a side record (status `active`, last position, who is on the way, ends after 1 hour) and
+        announces every change as `sos_update`. The message body is `{v:1, note?, started_at, phone?}` (`phone` only in
+        a contact's direct chat when the caller shares their saved phone). The first message of an SOS carries
+        `urgent: true` in the push sent to accepted contacts, which goes through a muted chat; help channel members get
+        a normal push. One SOS per person: while one runs, a second start returns it (200) instead of creating
+        another (201). A note over 200 characters is 400 `sos_invalid`. 404 `sos_disabled` when the admin switched SOS
+        off. Notes and positions are never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Optional note
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.SOSStartRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Send an SOS
+      tags:
+      - safety
+  /api/safety/sos/{id}/cancel:
+    post:
+      description: |-
+        Ends the SOS with status `cancelled`. Idempotent.
+        **Access:** Authenticated (the person who sent the SOS).
+      parameters:
+      - description: SOS ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Sent by mistake
+      tags:
+      - safety
+  /api/safety/sos/{id}/extend:
+    post:
+      description: |-
+        Adds 1 hour, up to 8 hours in all since the SOS started (the last extension is cut to fit). One that already
+        runs that long is 409 `sos_max_duration`; one that is not active, 409 `sos_ended`.
+        **Access:** Authenticated (the person who sent the SOS).
+      parameters:
+      - description: SOS ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add an hour to the SOS
+      tags:
+      - safety
+  /api/safety/sos/{id}/on-my-way:
+    post:
+      description: |-
+        A receiver says they are coming; they are added to `on_my_way` (idempotent) and everyone sees it in
+        `sos_update`. Allowed for members of a chat the SOS was posted in (an accepted emergency contact, or a
+        member of the help channel); anyone else gets 404, the owner 403, an SOS that is not active 409 `sos_ended`.
+        **Access:** Authenticated.
+      parameters:
+      - description: SOS ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: On my way
+      tags:
+      - safety
+  /api/safety/sos/{id}/position:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The owner's new position (the same throttle as live location: at most one update is accepted every 5
+        seconds, the rest are dropped without an error and answered with `accepted: false`). Accepted updates are
+        announced as `sos_update`. Never logged. 409 `sos_ended` once the SOS is not active, 403 for anyone but the owner.
+        **Access:** Authenticated (the person who sent the SOS).
+      parameters:
+      - description: SOS ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Position
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SOSPositionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Report the SOS position
+      tags:
+      - safety
+  /api/safety/sos/{id}/safe:
+    post:
+      description: |-
+        Ends the SOS with status `safe`; the cards of the people who got it turn calm. Idempotent (an SOS that
+        already ended answers 200 with its state).
+        **Access:** Authenticated (the person who sent the SOS).
+      parameters:
+      - description: SOS ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: I'm safe
+      tags:
+      - safety
+  /api/safety/sos/active:
+    get:
+      description: |-
+        The SOS the caller has running, so a client can show the active bar again after a reload or on another
+        device. `sos_state` is null when none runs.
+        **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SOSResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get my running SOS
+      tags:
+      - safety
   /api/server-info:
     get:
       description: |-

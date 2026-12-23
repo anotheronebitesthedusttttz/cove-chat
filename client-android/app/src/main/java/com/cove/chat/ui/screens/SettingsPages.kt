@@ -7,6 +7,8 @@ import androidx.compose.material3.MaterialTheme
 import com.cove.chat.ui.components.CoveChoiceList
 import com.cove.chat.ui.components.ButtonVariant
 import com.cove.chat.ui.components.CoveListRow
+import com.cove.chat.ui.components.CoveChip
+import com.cove.chat.ui.components.t
 import com.cove.chat.ui.components.CoveSwitchRow
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
@@ -41,6 +43,7 @@ import androidx.compose.material3.SwitchDefaults
 import com.cove.chat.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -239,6 +242,9 @@ fun AccountSettings(onLogout: () -> Unit) {
         }
 
         if (dirty) UnsavedStrip(saving, onReset = { me?.let { apply(it) } }, onSave = { save() })
+
+        // The private phone and email for my own contact card; only on servers that know contact cards.
+        if (app.serverFeatures.contacts.collectAsState().value) ContactDetailsSection()
 
         Column {
             GroupLabel("Change password")
@@ -514,10 +520,51 @@ fun StorageSettings() {
                     scope.launch {
                         withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
                         clearImageCache()
+                        TileBitmaps.clearMemory()
                         tick++
                     }
                 }.padding(8.dp)
             )
+        }
+        MapStorageCard(tick) { tick++ }
+    }
+}
+
+/** The maps part of Data & Storage: "Keep maps for offline" (off by default), the size limit, what is stored and Clear. */
+@Composable
+private fun MapStorageCard(refresh: Int, onChanged: () -> Unit) {
+    val c = CoveTheme.extendedColors
+    val app = CoveApp.instance
+    val scope = rememberCoroutineScope()
+    val mapsOn by app.serverFeatures.maps.collectAsState()
+    val area by app.serverFeatures.mapsArea.collectAsState()
+    var offline by remember { mutableStateOf(app.preferencesManager.mapsOffline) }
+    var limit by remember { mutableStateOf(app.preferencesManager.mapsCacheMb) }
+    var used by remember { mutableStateOf(0L to 0) }
+    LaunchedEffect(refresh, limit) { used = withContext(Dispatchers.IO) { TileBitmaps.usage() } }
+    if (!mapsOn) return
+    Column(Modifier.fillMaxWidth().clip(CoveShapes.md).border(1.dp, c.border, CoveShapes.md).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(t("Maps"), color = c.textPrimary, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium)
+                Text("${t("Map tiles kept on this device")}: ${formatBytes(used.first)}", color = c.textMuted, fontSize = CoveType.label.fontSize)
+            }
+            Text(
+                t("Clear"), color = MaterialTheme.colorScheme.error, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(enabled = used.second > 0) {
+                    scope.launch { withContext(Dispatchers.IO) { TileBitmaps.clear() }; onChanged() }
+                }.padding(8.dp)
+            )
+        }
+        CoveSwitchRow(
+            t("Keep maps for offline"), offline,
+            caption = t(if (area.enabled) "Keeps the map around places and SOS shared with you, so they still show without a connection. Uses the space below." else "This server has not turned on offline areas. Maps you open are still kept for a while.")
+        ) { offline = it; app.preferencesManager.mapsOffline = it }
+        Text(t("Map storage limit"), color = c.textPrimary, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(50, 100, 250).forEach { mb ->
+                CoveChip("$mb MB", selected = limit == mb, onClick = { limit = mb; app.preferencesManager.mapsCacheMb = mb })
+            }
         }
     }
 }

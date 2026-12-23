@@ -17,6 +17,16 @@ type VersionResponse struct {
 	MinClientVersion string `json:"min_client_version" example:"0.9.0"`
 	// Capabilities names the optional features this server supports; clients gate UI on these, not on versions.
 	Capabilities []string `json:"capabilities" example:"invite_messages,whisper,webrtc_sfu"`
+	// MapsAttribution is the credit line clients draw on every map; present only while the `maps` capability is.
+	MapsAttribution string `json:"maps_attribution,omitempty" example:"© OpenStreetMap"`
+	// MapsAreaCache is true while the server warms its tile cache around shared places (`[maps] area_cache`); clients then
+	// report the places they see (`POST /api/maps/area`) and keep the surrounding radius and zoom range for offline.
+	MapsAreaCache bool `json:"maps_area_cache,omitempty" example:"true"`
+	// MapsAreaRadiusKM and MapsAreaMaxZoom describe the warmed area, so a client keeping maps offline uses the same bounds.
+	MapsAreaRadiusKM int `json:"maps_area_radius_km,omitempty" example:"2"`
+	MapsAreaMaxZoom  int `json:"maps_area_max_zoom,omitempty" example:"16"`
+	// MapsCacheDays is how long a tile stays valid, in days; clients refresh their own tile cache on the same schedule.
+	MapsCacheDays int `json:"maps_cache_days,omitempty" example:"7"`
 }
 
 // GetVersion godoc
@@ -32,13 +42,31 @@ type VersionResponse struct {
 //	@Success     200 {object} VersionResponse
 //	@Router      /api/version [get]
 func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, VersionResponse{
+	res := VersionResponse{
 		Version:          appVersion,
 		UDPPort:          h.UDPPort,
 		APIVersion:       apistd.APIVersion,
 		MinClientVersion: h.MinClientVersion,
 		Capabilities:     h.capabilities(),
-	})
+	}
+	var info apistd.ServerInfo
+	h.FillMapsInfo(&info)
+	res.MapsAttribution, res.MapsCacheDays = info.MapsAttribution, info.MapsCacheDays
+	res.MapsAreaCache, res.MapsAreaRadiusKM, res.MapsAreaMaxZoom = info.MapsAreaCache, info.MapsAreaRadiusKM, info.MapsAreaMaxZoom
+	writeJSON(w, http.StatusOK, res)
+}
+
+// FillMapsInfo adds the maps fields clients read from /api/version and the WebSocket hello; nothing while maps are off.
+func (h *Handler) FillMapsInfo(info *apistd.ServerInfo) {
+	m := h.maps()
+	if !m.Enabled {
+		return
+	}
+	info.MapsAttribution = m.Attribution
+	info.MapsCacheDays = m.CacheDays
+	if m.AreaCache {
+		info.MapsAreaCache, info.MapsAreaRadiusKM, info.MapsAreaMaxZoom = true, m.AreaRadiusKM, m.AreaMaxZoom
+	}
 }
 
 // capabilities lists the optional features switched on right now.
@@ -46,6 +74,12 @@ func (h *Handler) capabilities() []string {
 	caps := apistd.CapabilitiesForMode(h.VoiceMode)
 	if !h.whisperEnabled() {
 		caps = apistd.WithoutCapability(caps, apistd.CapWhisper)
+	}
+	if h.maps().Enabled {
+		caps = append(caps, apistd.CapMaps)
+	}
+	if h.safety().SOSEnabled {
+		caps = append(caps, apistd.CapSOS)
 	}
 	if h.Federation.Enabled() {
 		caps = append(caps, apistd.CapFederation)

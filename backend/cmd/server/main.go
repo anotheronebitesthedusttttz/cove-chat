@@ -35,6 +35,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -309,12 +310,16 @@ func main() {
 			Bots:                  cfg.Bots,
 			Marketplace:           cfg.Marketplace,
 			WhisperDisabled:       !cfg.Whisper.Enabled,
+			Maps:                  cfg.Maps,
+			Safety:                cfg.Safety,
+			SafetySet:             true,
 			RetentionMessagesDays: cfg.Retention.MessagesDays,
 		}),
 		Demo:               cfg.Demo,
 		LoginNotifications: cfg.Sessions.LoginNotifications,
 		ConfigPath:         config.Path(),
 		DataDir:            cfg.Database.Path,
+		MapsCacheDir:       api.MapsCacheDirFor(cfg.Database.Path),
 		ServerDomain:       cfg.Server.Domain,
 		StartedAt:          time.Now(),
 		Shutdown:           func() { quit <- syscall.SIGTERM },
@@ -322,23 +327,40 @@ func main() {
 		NotifyUpdates:      cfg.Update.NotifyAdmins,
 	}
 	if cfg.Sessions.GeoIPDBPath != "" {
+		// An operator-supplied database (for example MaxMind GeoLite2) wins over the built-in one.
 		if geo, err := geoip.Open(cfg.Sessions.GeoIPDBPath); err != nil {
 			logger.Warnf("GeoIP disabled: %v", err)
 		} else {
 			defer func() { _ = geo.Close() }()
 			apiHandler.Geo = geo
 		}
+	} else {
+		// The built-in DB-IP Lite database: loaded from the data directory at once, downloaded and refreshed in the
+		// background, switched live from the admin panel. Startup never waits for the network.
+		geoMgr := geoip.NewManager(filepath.Join(filepath.Dir(cfg.Database.Path), "geoip"))
+		defer func() { _ = geoMgr.Close() }()
+		geoMgr.SetMode(cfg.Sessions.GeoIP)
+		apiHandler.Geo = geoMgr
+		apiHandler.GeoManager = geoMgr
 	}
 	hub := ws.NewHub(dataStore, sessions, kek, cfg.Server.Dev, cfg.Server.FrontendOrigin)
 	apiHandler.Hub = hub
 	hub.SetMinClientVersion(cfg.Server.MinClientVersion)
 	hub.SetWhisperEnabled(apiHandler.Settings.WhisperEnabled)
+	hub.SetExtraInfo(apiHandler.FillMapsInfo)
 	hub.SetExtraCapabilities(func() []string {
+		var caps []string
+		if apiHandler.Settings.Maps().Enabled {
+			caps = append(caps, apistd.CapMaps)
+		}
+		if apiHandler.Settings.Safety().SOSEnabled {
+			caps = append(caps, apistd.CapSOS)
+		}
 		cfg := apiHandler.Settings.Bots()
 		if !cfg.Enabled || !cfg.Uploads.Enabled {
-			return nil
+			return caps
 		}
-		caps := []string{apistd.CapBotUploads}
+		caps = append(caps, apistd.CapBotUploads)
 		if cfg.Uploads.CodeEnabled {
 			caps = append(caps, apistd.CapBotCode)
 		}
@@ -606,6 +628,10 @@ func main() {
 		run(func() { purger.Run(ctx, time.Hour) })
 		// Send scheduled messages when they are due (and those that came due while the server was down).
 		run(func() { hub.RunScheduledSender(ctx, 5*time.Second) })
+		// End live locations whose time ran out and tell their chats.
+		run(func() { every(ctx, 20*time.Second, hub.SweepLiveLocations) })
+		// End SOS alerts whose time ran out and tell the chats they were posted in.
+		run(func() { every(ctx, 20*time.Second, hub.SweepSOS) })
 		// Marketplace bots that post on a schedule or from a feed.
 		run(func() { marketEngine.Run(ctx, 30*time.Second) })
 		// Code bots of uploaded packages run on this node only while it leads.

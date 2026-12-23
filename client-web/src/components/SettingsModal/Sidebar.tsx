@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconBell, IconBot, IconHardDrive, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconUser, IconUsers } from '@cove-suite/icons';
+import { IconBell, IconBot, IconHardDrive, IconLifeBuoy, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconUser, IconUsers } from '@cove-suite/icons';
 import { useAuthStore } from '@/store/store';
 import { isStaff } from '@/domains/admin/lib/roles';
 import { TabButton } from './TabButton';
@@ -14,6 +14,7 @@ interface SidebarProps {
 import { useState } from 'react';
 import { ConfirmModal } from '../ConfirmModal';
 import { useBotsSupported } from '@/domains/bots/hooks/use-bots';
+import { usePendingSafetyRequests, useSosSupported } from '@/domains/sos/hooks/use-safety';
 
 export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => {
 	const { t } = useTranslation();
@@ -21,6 +22,8 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 	const incomingRequests = useAuthStore((state) => state.incomingRequests);
 	const serverRole = useAuthStore((state) => state.user?.server_role);
 	const botsSupported = useBotsSupported();
+	const sosSupported = useSosSupported();
+	const pendingSafety = usePendingSafetyRequests();
 	const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
 	return (
@@ -53,6 +56,16 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 							activeTab={activeTab}
 							setActiveTab={setActiveTab}
 						/>
+						{sosSupported && (
+							<TabButton
+								id="safety"
+								label={t('settings.safety')}
+								icon={IconLifeBuoy}
+								activeTab={activeTab}
+								setActiveTab={setActiveTab}
+								badge={pendingSafety > 0 ? pendingSafety : undefined}
+							/>
+						)}
 					</div>
 				</div>
 

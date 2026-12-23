@@ -93,9 +93,21 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _pinsFlow = MutableSharedFlow<com.cove.chat.data.model.PinsUpdate>(extraBufferCapacity = 16)
     val pinsFlow: SharedFlow<com.cove.chat.data.model.PinsUpdate> = _pinsFlow.asSharedFlow()
 
+    /** `location_live`: someone's live location moved or ended. */
+    private val _locationLiveFlow = MutableSharedFlow<com.cove.chat.location.LocationLiveEvent>(extraBufferCapacity = 64)
+    val locationLiveFlow: SharedFlow<com.cove.chat.location.LocationLiveEvent> = _locationLiveFlow.asSharedFlow()
+
     /** `bot_listed`: an admin listed or unlisted a server bot; bot lists and profiles reload. */
     private val _botListedFlow = MutableSharedFlow<com.cove.chat.bots.BotListedEvent>(extraBufferCapacity = 16)
     val botListedFlow: SharedFlow<com.cove.chat.bots.BotListedEvent> = _botListedFlow.asSharedFlow()
+
+    /** `sos_update`: an SOS or an emergency-contact request line changed. */
+    private val _sosUpdateFlow = MutableSharedFlow<com.cove.chat.sos.SosUpdateEvent>(extraBufferCapacity = 64)
+    val sosUpdateFlow: SharedFlow<com.cove.chat.sos.SosUpdateEvent> = _sosUpdateFlow.asSharedFlow()
+
+    /** `safety_contact`: an emergency-contact link changed (asked, agreed, declined, removed, stopped). */
+    private val _safetyContactFlow = MutableSharedFlow<com.cove.chat.sos.SafetyContactEvent>(extraBufferCapacity = 16)
+    val safetyContactFlow: SharedFlow<com.cove.chat.sos.SafetyContactEvent> = _safetyContactFlow.asSharedFlow()
 
     /** `poll_update`: the tally of a poll changed (someone voted or retracted, or it closed). */
     private val _pollUpdateFlow = MutableSharedFlow<com.cove.chat.polls.PollUpdate>(extraBufferCapacity = 64)
@@ -117,6 +129,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _capabilitiesFlow = MutableSharedFlow<List<String>>(extraBufferCapacity = 8)
     val capabilitiesFlow: SharedFlow<List<String>> = _capabilitiesFlow.asSharedFlow()
 
+    /** The maps credit line and offline-area settings from each `hello` event. */
+    private val _mapsHelloFlow = MutableSharedFlow<ServerFeatures.MapsHello>(extraBufferCapacity = 8)
+    val mapsHelloFlow: SharedFlow<ServerFeatures.MapsHello> = _mapsHelloFlow.asSharedFlow()
+
     /** Whisper (ephemeral E2EE) relay events, handled by WhisperManager. */
     private val _whisperFlow = MutableSharedFlow<Pair<String, JsonElement>>(extraBufferCapacity = 64)
     val whisperFlow: SharedFlow<Pair<String, JsonElement>> = _whisperFlow.asSharedFlow()
@@ -128,6 +144,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     /** Fires when the channel list changed server-side (joined, kicked, renamed, ...). */
     private val _channelsChangedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val channelsChangedFlow: SharedFlow<Unit> = _channelsChangedFlow.asSharedFlow()
+
+    /** This account's staff role changed (the new normalised role, "" for none), so open admin screens can follow it. */
+    private val _serverRoleFlow = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val serverRoleFlow: SharedFlow<String> = _serverRoleFlow.asSharedFlow()
 
     /** `channel_prefs`: your mute / pin / archive prefs of a chat changed (on this or another device). */
     private val _channelPrefsFlow = MutableSharedFlow<com.cove.chat.data.model.ChannelPrefs>(extraBufferCapacity = 32)
@@ -338,6 +358,9 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 "reaction_update" -> _reactionFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionUpdate>(payload))
                 "reaction_error" -> _reactionErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionError>(payload))
                 "poll_update" -> _pollUpdateFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollUpdate>(payload))
+                "location_live" -> _locationLiveFlow.emit(json.decodeFromJsonElement<com.cove.chat.location.LocationLiveEvent>(payload))
+                "sos_update" -> _sosUpdateFlow.emit(json.decodeFromJsonElement<com.cove.chat.sos.SosUpdateEvent>(payload))
+                "safety_contact" -> _safetyContactFlow.emit(json.decodeFromJsonElement<com.cove.chat.sos.SafetyContactEvent>(payload))
                 "poll_me" -> _pollMeFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollMe>(payload))
                 "poll_error" -> _pollErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollError>(payload))
                 "message_error" -> _messageErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.MessageError>(payload))
@@ -354,7 +377,9 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                     // Staff role of this account changed (granted, changed or removed): keep the cached role in step.
                     val obj = payload.jsonObject
                     if (obj["user_id"]?.jsonPrimitive?.content == prefs.userId) {
-                        prefs.serverRole = com.cove.chat.data.model.ServerRoles.normalize(obj["server_role"]?.jsonPrimitive?.contentOrNull)
+                        val role = com.cove.chat.data.model.ServerRoles.normalize(obj["server_role"]?.jsonPrimitive?.contentOrNull)
+                        prefs.serverRole = role
+                        _serverRoleFlow.emit(role)
                     }
                 }
                 "channel_prefs" -> _channelPrefsFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ChannelPrefs>(payload))
@@ -374,6 +399,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                     val caps = (payload.jsonObject["capabilities"] as? kotlinx.serialization.json.JsonArray)
                         ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                     if (caps != null) _capabilitiesFlow.emit(caps)
+                    _mapsHelloFlow.emit(ServerFeatures.parseMapsHello(payload.jsonObject))
                 }
                 "whisper_init", "whisper_accept", "whisper_reject", "whisper_msg", "whisper_close", "whisper_error" ->
                     _whisperFlow.emit(Pair(type, payload))

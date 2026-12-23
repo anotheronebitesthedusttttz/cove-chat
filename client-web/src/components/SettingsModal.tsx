@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	Dialog,
@@ -19,8 +19,12 @@ import { VoiceTab } from './SettingsModal/VoiceTab';
 import { StorageTab } from './SettingsModal/StorageTab';
 import { EmojiStickersTab } from './SettingsModal/EmojiStickersTab';
 import { BotsTab } from '@/domains/bots/components/bots-tab';
+import { lazySos } from '@/domains/sos/lazy';
 import type { SettingsTab } from './SettingsModal/types';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+
+// Settings > Safety has its own chunk and words.
+const SafetyTab = lazySos(() => import('@/domains/sos/components/safety-tab'));
 
 interface SettingsModalProps {
 	onClose: () => void;
@@ -95,6 +99,7 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 										{activeTab === 'account' && t('settings.my_account')}
 										{activeTab === 'friends' && t('settings_nav.friends')}
 										{activeTab === 'privacy' && t('settings.privacy')}
+										{activeTab === 'safety' && t('settings.safety')}
 										{activeTab === 'emoji' && t('emoji.settings.tab')}
 										{activeTab === 'bots' && t('settings.bots')}
 										{activeTab === 'appearance' && t('settings.appearance')}
@@ -110,12 +115,20 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 							<div
 								className={`flex-1 overflow-y-auto custom-scrollbar pb-20 ${
 									isMobile ? 'p-6' : 'p-10 pt-12'
+								} ${
+									// The floating close button sits in the top corner; keep admin content clear of it.
+									!isMobile && activeTab === 'admin' ? 'pe-24' : ''
 								}`}
 							>
 								{activeTab === 'account' && <AccountTab />}
 								{activeTab === 'friends' && <FriendsTab onCloseModal={onClose} />}
 								{activeTab === 'appearance' && <AppearanceTab />}
 								{activeTab === 'privacy' && <PrivacyTab />}
+								{activeTab === 'safety' && (
+									<Suspense fallback={null}>
+										<SafetyTab />
+									</Suspense>
+								)}
 								{activeTab === 'emoji' && <EmojiStickersTab />}
 								{activeTab === 'bots' && <BotsTab />}
 								{activeTab === 'notifications' && <NotificationsTab />}

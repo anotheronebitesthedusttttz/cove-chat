@@ -41,6 +41,8 @@ type ChannelBroadcaster interface {
 	PublishMessage(eventType string, msg *models.Message)
 	// PublishChannelEvent broadcasts a JSON event (keyboard updates) to the channel's members.
 	PublishChannelEvent(channelID, eventType string, payload any)
+	// PublishUserEvent sends a JSON event to every connection of one user, on every node.
+	PublishUserEvent(userID, eventType string, payload any)
 	// BroadcastCapabilities sends every connected client the current capability list (a "hello" event) after an
 	// admin changed a feature switch.
 	BroadcastCapabilities()
@@ -59,6 +61,9 @@ type Handler struct {
 	Hub                  ChannelBroadcaster
 	// Geo resolves login IPs to a city/country for the active-devices list. Optional: nil means IP only.
 	Geo geoip.Resolver
+	// GeoManager is the built-in DB-IP database behind Geo (nil when an operator-supplied database file is used).
+	// The admin panel switches its mode live.
+	GeoManager *geoip.Manager
 	// LoginNotifications makes the Cove account message a user when they sign in from a new device.
 	LoginNotifications  bool
 	KEK                 []byte
@@ -143,6 +148,10 @@ type Handler struct {
 
 	// cluster is nil on a single server; set by JoinCluster.
 	cluster *cluster.Node
+
+	// MapsCacheDir is where the maps proxy keeps its tile cache; empty means a temporary directory.
+	MapsCacheDir string
+	mapsSt       mapsState
 
 	// Packs overrides the built-in emoji and sticker assets (tests); nil means the ones embedded in the binary.
 	Packs *packs.Catalog
@@ -261,6 +270,8 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	// Protected
 	mux.Handle("POST /api/logout", protect(h.Logout))
 	mux.Handle("GET /api/me", protect(h.Me))
+	mux.Handle("GET /api/me/contact-details", protect(h.GetContactDetails))
+	mux.Handle("PUT /api/me/contact-details", protect(h.PutContactDetails))
 	mux.Handle("POST /api/me/saved", protect(h.GetOrCreateSavedChannel))
 	mux.Handle("GET /api/sessions", protect(h.ListSessions))
 	mux.Handle("POST /api/sessions/terminate-others", protect(h.TerminateOtherSessions))
@@ -372,6 +383,26 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/bots/me/dm", protectBot(h.OpenBotDM))
 	mux.Handle("POST /api/interactions/{id}/{token}/callback", protectBot(h.InteractionCallback))
 
+	mux.Handle("GET /api/safety/settings", protect(h.GetSafetySettings))
+	mux.Handle("PUT /api/safety/settings", protect(h.PutSafetySettings))
+	mux.Handle("GET /api/safety/contacts", protect(h.ListSafetyContacts))
+	mux.Handle("PUT /api/safety/contacts/{user_id}", protect(h.AskSafetyContact))
+	mux.Handle("DELETE /api/safety/contacts/{user_id}", protect(h.RemoveSafetyContact))
+	mux.Handle("GET /api/safety/requests", protect(h.ListSafetyRequests))
+	mux.Handle("POST /api/safety/requests/{user_id}/accept", protect(h.AcceptSafetyRequest))
+	mux.Handle("POST /api/safety/requests/{user_id}/decline", protect(h.DeclineSafetyRequest))
+	mux.Handle("DELETE /api/safety/requests/{user_id}", protect(h.StopSafetyRequest))
+	mux.Handle("POST /api/safety/sos", protect(h.StartSOS))
+	mux.Handle("GET /api/safety/sos/active", protect(h.GetActiveSOS))
+	mux.Handle("POST /api/safety/sos/{id}/position", protect(h.SOSPosition))
+	mux.Handle("POST /api/safety/sos/{id}/extend", protect(h.SOSExtend))
+	mux.Handle("POST /api/safety/sos/{id}/safe", protect(h.SOSSafe))
+	mux.Handle("POST /api/safety/sos/{id}/cancel", protect(h.SOSCancel))
+	mux.Handle("POST /api/safety/sos/{id}/on-my-way", protect(h.SOSOnMyWay))
+	mux.Handle("GET /api/maps/tiles/{z}/{x}/{y}", protect(h.MapTile))
+	mux.Handle("GET /api/maps/search", protect(h.MapSearch))
+	mux.Handle("GET /api/maps/reverse", protect(h.MapReverse))
+	mux.Handle("POST /api/maps/area", protect(h.MapWarmArea))
 	mux.Handle("POST /api/link-preview", protect(h.LinkPreview))
 	mux.Handle("GET /api/gifs/trending", protect(h.GifsTrending))
 	mux.Handle("GET /api/gifs/search", protect(h.GifsSearch))

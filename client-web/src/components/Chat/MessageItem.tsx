@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, memo, useEffect, useCallback, type Key, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Suspense, useState, useRef, useMemo, memo, useEffect, useCallback, type Key, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { useAuthStore } from '@/store/store';
 import { Avatar } from '../Avatar';
@@ -37,6 +37,13 @@ import { EmojiText } from '@/domains/emoji/components/emoji';
 import { BigEmoji } from '@/domains/emoji/components/big-emoji';
 import { StickerMessage } from '@/domains/stickers/components/sticker-message';
 import { PollMessage } from '@/domains/polls/components/poll-message';
+
+// The map is drawn by its own chunk, loaded when the first location message scrolls in.
+const LocationMessage = lazyLocation(() => import('@/domains/location/components/location-message'));
+// The SOS card and the emergency-contact request line have their own chunk and words.
+const SosMessage = lazySos(() => import('@/domains/sos/components/sos-message'));
+// The contact card is drawn by its own chunk, loaded when the first one scrolls in.
+const ContactMessage = lazyContacts(() => import('@/domains/contacts/components/contact-message'));
 import { PackShareCard } from '@/domains/stickers/components/pack-share-card';
 import { BotBadge } from '@/domains/bots/components/bot-badge';
 import { useOpenProfileByUsername } from '@/domains/users/hooks/use-open-profile-by-username';
@@ -46,6 +53,9 @@ import { OwnStatus } from '@/domains/messages/components/seen-status';
 import type { SeenInfo } from '@/domains/messages/utils/seen';
 import { RemoteBadge } from '@/domains/federation/components/remote-badge';
 import { otherServers } from '@/domains/federation/utils/federation';
+import { lazyLocation } from '@/domains/location/lazy';
+import { lazySos } from '@/domains/sos/lazy';
+import { lazyContacts } from '@/domains/contacts/lazy';
 import { BotMessage } from '@/domains/bots/components/bot-message';
 import { parsePackShare } from '@/domains/stickers/utils/pack-share';
 import { useEmojiMessageClass } from '@/domains/emoji/hooks/use-emoji-message-class';
@@ -291,7 +301,7 @@ export const MessageItem = memo(
 		// with lists and headings; everything a person types stays chat markdown. Parsing stays memoized per text
 		// in MarkdownText, so this costs nothing on the message-list render path.
 		const renderText = (text: string, mode: 'chat' | 'document' = channel.member_system?.[msg.sender_id] ? 'document' : 'chat') => (
-			<MarkdownText text={text} mode={mode} renderPlain={renderPlain} renderMention={renderMention} />
+			<MarkdownText text={text} mode={mode} renderPlain={renderPlain} renderMention={renderMention} cacheKey={`${msg.id}:${msg.edited_at ?? ''}`} />
 		);
 
 		// A message saved to Saved Messages starts with a one-line attribution (see saved-attribution.ts). The arrow
@@ -494,6 +504,21 @@ export const MessageItem = memo(
 				{msg.type === 'invite' && <InviteMessage text={msg.text} />}
 			{msg.type === 'sticker' && <StickerMessage text={msg.text} />}
 				{msg.type === 'poll' && <PollMessage msg={msg} channel={channel} />}
+				{msg.type === 'contact' && (
+					<Suspense fallback={<div className="h-14 w-[280px]" />}>
+						<ContactMessage msg={msg} channel={channel} />
+					</Suspense>
+				)}
+				{msg.type === 'location' && (
+					<Suspense fallback={<div className="h-28 w-full" />}>
+						<LocationMessage msg={msg} channel={channel} />
+					</Suspense>
+				)}
+				{msg.type === 'sos' && (
+					<Suspense fallback={<div className="h-28 w-full" />}>
+						<SosMessage msg={msg} channel={channel} />
+					</Suspense>
+				)}
 				{msg.type === 'bot' && (
 					<BotMessage
 						text={msg.text}
@@ -633,7 +658,7 @@ export const MessageItem = memo(
 	className={`relative min-w-0 max-w-full ${
 		bareBubble
 			? 'overflow-visible'
-			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped, last && claim !== 'bleed')} ${claim === 'bleed' ? '' : 'px-3.5 py-2.5'} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
+			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped && claim !== 'bleed', last && claim !== 'bleed')} ${claim === 'bleed' ? '' : 'px-3.5 py-2.5'} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
 	} ${claim === 'bleed' ? 'w-[360px]' : ''} ${isMentioned && !isOwn ? 'ring-1 ring-mention-border' : ''}`}
 >
 											{showName && (

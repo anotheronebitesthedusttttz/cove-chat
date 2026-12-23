@@ -39,6 +39,16 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString("emoji_style", "") ?: ""
         set(value) = prefs.edit().putString("emoji_style", value).apply()
 
+    /** "Keep maps for offline" (Settings > Data & Storage): keep the tiles around shared places this phone has seen. Off by default. */
+    var mapsOffline: Boolean
+        get() = prefs.getBoolean("maps_offline", false)
+        set(value) = prefs.edit().putBoolean("maps_offline", value).apply()
+
+    /** How much the map tile cache may hold, in MB: 50, 100 or 250. */
+    var mapsCacheMb: Int
+        get() = prefs.getInt("maps_cache_mb", 50).let { if (it in listOf(50, 100, 250)) it else 50 }
+        set(value) = prefs.edit().putInt("maps_cache_mb", if (value in listOf(50, 100, 250)) value else 50).apply()
+
     /** "Animated emoji" switch (big single emoji play their animation); on by default. */
     var animatedEmoji: Boolean
         get() = prefs.getBoolean("animated_emoji", true)
@@ -231,8 +241,14 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString("recent_emojis", "") ?: ""
         set(value) = prefs.edit().putString("recent_emojis", value).apply()
 
+    /** The message sent with my SOS (Settings > Safety); kept on this phone only. */
+    var sosNote: String
+        get() = prefs.getString("sos_note", "") ?: ""
+        set(value) = prefs.edit().putString("sos_note", value).apply()
+
     fun clearAuth() {
         prefs.edit()
+            .remove("sos_note")
             .remove("server_role")
             .remove("auth_token")
             .remove("user_id")
